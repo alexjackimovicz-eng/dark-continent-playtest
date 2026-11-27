@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prologue Combat Playtest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working tool for the creator of "The Dark Continent", playing the prologue fights one round at a time to feel the rules.
+   IDEA: a fighting-master's ledger by lamplight: each fight is an entry being written, round by round, as the player chooses.
+   PICTURE: the combat stage: the traveler on one side, the guards on the other as token cards with HP bars, the Read line between them as a banner; it sits at the top under a modest title.
+   COLOUR: one dark world: ash-plum ground, raised plum panels, bone text; verdigris for his choices and good outcomes, blood for damage, muted gold only for the opening and other advantages.
+   TYPE: Alegreya SC for titles and names, Alegreya Sans for text; body 16-17px, titles 32-44px, nothing under 13px, sentence-case labels, no tracking.
+   LAYOUT: title row with the pickers at its right, then the stage, the action buttons, then the log (left, wider) beside status and dials (right); two columns down to about 720px, stacked below 600px. */
+:root{--ground:#1d1620;--panel:#2a2030;--panel2:#33283c;--bone:#ece4d4;--muted:#b9b0a2;--verd:#3fb6a0;--blood:#c8323c;--gold:#c9a85c;--line:rgba(236,228,212,.2);--faint:#8f8596;--clot:#5a1218;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{background:#1d1620}
+body{margin:0;background:#1d1620;color:#ece4d4;font:17px/1.5 "Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:14px 20px 56px}
+:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;margin-bottom:12px}
+h1{margin:0;font:400 clamp(32px,5vw,40px)/1.05 "Alegreya SC",Georgia,"Times New Roman",serif}
+h2{margin:0;font:400 26px/1.15 "Alegreya SC",Georgia,serif}
+.sub{margin:4px 0 0;color:var(--muted);font-size:16px}
+.top>div:first-child{flex:1 1 380px;min-width:0}
+.pickers{display:flex;flex-wrap:wrap;gap:10px;min-width:0;flex:0 1 560px;justify-content:flex-end}
+.pick{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px;color:var(--muted);flex:0 0 130px}
+.pick:first-child{flex:1 1 300px}
+.pick select{width:100%}
+select,input[type=number]{font:inherit;font-size:16px;color:var(--bone);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px;max-width:100%;min-width:0}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3fb6a0;flex:none}
+
+/* the stage */
+.stage{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.45fr);grid-template-areas:"trav banner foes";gap:14px;min-height:0;align-items:center}
+.travcol{grid-area:trav;min-width:0}
+.banner{grid-area:banner;min-width:0;align-self:stretch;background:var(--panel);border:1.5px solid var(--line);border-left:5px solid var(--verd);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.foescol{grid-area:foes;min-width:0}
+.foes{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.card{background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0;color:inherit;font:inherit;text-align:left}
+.travcol .card{border-color:rgba(63,182,160,.55)}
+.foe{cursor:pointer}
+.foe.facing{border-color:var(--verd);box-shadow:inset 0 0 0 1px var(--verd)}
+.foe.out{opacity:.55}
+.foe.out .name{text-decoration:line-through}
+.cardtop{display:flex;gap:10px;align-items:center;min-width:0}
+.cardname{min-width:0}
+.name{font:400 24px/1.1 "Alegreya SC",Georgia,serif;overflow-wrap:anywhere}
+.role{font-size:14px;color:var(--muted)}
+.rescue{font-size:14px;color:var(--muted)}
+.tk{width:64px;height:64px;flex:none}
+.tk svg{width:64px;height:64px}
+.tk svg{display:block}
+.tk-ring{fill:#1d1620;stroke:var(--bone);stroke-width:2}
+.trav .tk-ring{stroke:var(--verd)}
+.tk-body{fill:#3d2f48;stroke:var(--bone);stroke-width:2}
+.tk-face{fill:#1d1620;stroke:var(--bone);stroke-width:1.5}
+.tk-line{stroke:var(--bone);stroke-width:2;fill:none;stroke-linecap:round}
+.tk-scar{stroke:var(--blood);stroke-width:2.5;fill:none;stroke-linecap:round}
+.vitals{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.vcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px}
+.bf{display:block;flex:none}
+.bf-p{stroke:var(--bone);stroke-opacity:.55;stroke-width:1}
+.bf-0{fill:var(--bone);fill-opacity:.14}
+.bf-1{fill:var(--blood);fill-opacity:.35}
+.bf-2{fill:var(--blood);fill-opacity:1}
+.bf-3{fill:var(--clot);fill-opacity:1;stroke:var(--blood);stroke-opacity:1;stroke-width:2}
+.bf-drop{fill:var(--blood);stroke:var(--bone);stroke-width:1}
+.bf-drop.bound{fill:none;stroke:var(--verd);stroke-width:1.6}
+.hp-track{position:relative;height:18px;border-radius:7px;background:var(--blood);overflow:hidden;border:1px solid var(--line)}
+.hp-fill{height:100%;background:var(--bone)}
+.hp-track.you .hp-fill{background:var(--verd)}
+.hp-half{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ground)}
+.hp-num{font-size:14px;color:var(--muted);margin-top:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13.5px;line-height:1.25;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--bone);background:rgba(29,22,32,.55)}
+.chip.gold{color:var(--gold);border-color:var(--gold)}
+.chip.bad{border-color:var(--blood)}
+.chip.good{color:var(--verd);border-color:var(--verd)}
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.bscene{font-size:14px;color:var(--muted);min-width:0}
+.bround{font:400 30px/1 "Alegreya SC",Georgia,serif}
+.readline{font-size:24px;line-height:1.3;font-weight:500;overflow-wrap:anywhere}
+.readline.bad{border-left:3px solid var(--blood);padding-left:10px}
+.readline.good{color:var(--verd)}
+.readlbl{font-family:"Alegreya SC",Georgia,serif;color:var(--verd);font-weight:700}
+.readsub,.shout,.tell{font-size:16px;color:var(--muted)}
+.shout{font-style:italic;color:var(--bone)}
+.tell{border-left:3px solid var(--blood);padding-left:10px;color:var(--bone)}
+.order{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;font-size:15px}
+.orderlbl{color:var(--muted)}
+.ord{padding:2px 9px;border:1px solid var(--line);border-radius:6px;background:rgba(29,22,32,.55)}
+.ord.me{border-color:var(--verd);color:var(--verd)}
+@media (prefers-reduced-motion:no-preference){.shake{animation:shake .4s ease-in-out}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+/* actions */
+.actions{margin:16px 0 18px}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.act{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:60px;padding:8px 12px;background:var(--panel);color:var(--bone);border:2px solid var(--verd);border-radius:10px;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.act:hover{background:#25423d}
+.alabel{font:400 21px/1.15 "Alegreya SC",Georgia,serif}
+.asub{font-size:14px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+.act.off{border:2px dashed #6b6070;color:var(--faint);background:transparent;cursor:not-allowed}
+.act.off .asub{color:var(--faint)}
+.act.off:hover{background:transparent}
+.rowline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;min-width:0}
+.cllbl{font-size:15px;color:var(--muted)}
+.clnote{font-size:15px;color:var(--faint)}
+.chipbtn{min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--verd);background:transparent;color:var(--bone);font:inherit;font-size:15px;cursor:pointer;min-width:0}
+.chipbtn[aria-pressed=true]{background:var(--verd);color:#12201d;font-weight:700}
+#hint{margin:10px 0 0;min-height:1.5em;color:var(--muted);font-size:15px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--bone);background:transparent;color:var(--bone);font:inherit;font-size:16px;cursor:pointer}
+.btn:hover{background:rgba(236,228,212,.12)}
+.btn.ghost{border-color:var(--verd);color:var(--verd)}
+.btn.ghost:hover{background:rgba(63,182,160,.16)}
+.btn.primary{background:var(--verd);border-color:var(--verd);color:#12201d;font-weight:700}
+.btn.off{border-style:dashed;border-color:#6b6070;color:var(--faint);cursor:not-allowed}
+.btn.primary.off{background:transparent}
+
+/* log, status, dials */
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;min-width:0}
+.logpanel{margin-bottom:0}
+.loghead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.loghead h2{margin-right:auto}
+.toggle{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:16px}
+.copymsg{margin:6px 0 0;font-size:15px;color:var(--verd);min-height:0}
+.copymsg:empty{display:none}
+.copyfb{width:100%;margin-top:8px;background:var(--ground);color:var(--bone);border:1.5px solid var(--verd);border-radius:8px;padding:8px;font:15px/1.4 "Alegreya Sans",system-ui,sans-serif}
+.logbox{margin-top:10px;max-height:min(62vh,600px);overflow:auto;padding:0 10px 10px 4px;background:var(--ground);border-radius:8px;border:1px solid var(--line)}
+.log{list-style:none;margin:0;padding:0}
+.e{padding:6px 8px 6px 10px;margin:0;border-bottom:1px solid rgba(236,228,212,.08);overflow-wrap:anywhere;font-size:16.5px}
+.e-head{font:400 26px/1.15 "Alegreya SC",Georgia,serif;color:var(--verd);padding-top:14px}
+.e-round{font:400 22px/1.2 "Alegreya SC",Georgia,serif;border-bottom:1px solid var(--line);margin-top:10px;padding-top:12px}
+.e-hit{border-left:3px solid var(--verd)}
+.e-dmg{border-left:3px solid var(--blood)}
+.e-ward{border-left:3px dashed var(--verd)}
+.e-good{color:var(--verd)}
+.e-bad{border-left:3px solid var(--blood)}
+.e-read{font-style:italic}
+.e-sys,.e-hid{color:var(--muted);font-size:15.5px}
+.ed{display:block;margin-top:2px;font-size:14px;font-style:italic;color:var(--muted);font-variant-numeric:tabular-nums}
+.sdl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:16px}
+.sdl dt{color:var(--muted)}
+.sdl dd{margin:0;overflow-wrap:anywhere}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:400 26px/1.15 "Alegreya SC",Georgia,serif}
+.drow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:8px 0}
+.drow label{flex:1 1 100%;font-size:16px}
+.drow input[type=number]{width:104px}
+.drow input[type=checkbox]{margin:2px 0}
+.drow.inline label{flex:1 1 auto}
+.dnote{font-size:15px;color:var(--muted)}
+.dnote.full{flex:1 1 100%}
+.dbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.small{font-size:14px;color:var(--muted);margin:10px 0 0}
+#dialflag{color:var(--gold)}
+
+@media (max-width:899px){
+  .stage{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"banner banner" "trav foes";min-height:0}
+}
+@media (max-width:599px){
+  .wrap{padding:12px 12px 48px}
+  .stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"trav" "banner" "foes"}
+  .foes{grid-template-columns:minmax(0,1fr)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .pickers{width:100%;flex-basis:100%;justify-content:stretch}
+  .pick,.pick:first-child{flex:1 1 100%}
+  .acts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .readline{font-size:20px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Prologue combat playtest</h1>
+      <p class="sub">The Dark Continent. Choose each round yourself; the ledger writes the fight as you go.</p>
+    </div>
+    <div class="pickers">
+      <label class="pick">Scene<select id="scenePick"></select></label>
+      <label class="pick">Class<select id="clsPick"></select></label>
+    </div>
+  </header>
+
+  <section class="stage" id="stage" aria-label="The combat stage">
+    <div class="travcol" id="travCol"></div>
+    <div class="banner" id="banner" aria-live="polite"></div>
+    <div class="foescol" id="foesCol"></div>
+  </section>
+
+  <section class="actions" aria-label="Your action">
+    <div class="acts" id="actions"></div>
+    <div class="rowline" id="facing" hidden></div>
+    <div class="rowline" id="callout" hidden></div>
+    <p id="hint" aria-live="polite"></p>
+    <div class="rowline">
+      <button id="autoBtn" class="btn ghost" type="button">Auto-play one round</button>
+      <button id="goBtn" class="btn primary" type="button" hidden>Continue</button>
+      <button id="newBtn" class="btn" type="button">New fight</button>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="panel logpanel" aria-label="Fight log">
+      <div class="loghead">
+        <h2>The ledger</h2>
+        <label class="toggle"><input type="checkbox" id="diceToggle"> Show dice</label>
+        <button class="btn" id="copyBtn" type="button">Copy log</button>
+      </div>
+      <p id="copymsg" class="copymsg" role="status"></p>
+      <textarea id="copyfallback" class="copyfb" hidden readonly rows="8" aria-label="Log text to copy"></textarea>
+      <div class="logbox" id="logbox" tabindex="0" role="region" aria-label="Fight log, scrolls">
+        <ol id="log" class="log"></ol>
+      </div>
+    </section>
+    <aside aria-label="Status and dials">
+      <section class="panel">
+        <h2>Status</h2>
+        <dl class="sdl" id="statusList"></dl>
+      </section>
+      <section class="panel">
+        <details id="dials">
+          <summary>Dials</summary>
+          <div id="dialForm"></div>
+          <p class="small" id="dialflag"></p>
+          <div class="dbtns">
+            <button class="btn" id="resetBtn" type="button">Reset dials</button>
+            <button class="btn primary" id="newBtn2" type="button">New fight</button>
+          </div>
+        </details>
+        <p class="small">All numbers are test stand-ins from simulation v14.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+{
+// ==== ENGINE START (no DOM below this line until ENGINE END) ====
+/* All the numbers. Names follow prologue_sim_v13.py (v12 variant C, guard defense 10, hit locations). All numbers are test stand-ins. */
+const RULES = {
+  // dice: a pool of n notches is n div 3 dice plus n mod 3 flat (8 notches = 2D+2)
+  minPool: 3,                       // MIN_POOL: no attack roll below 1D
+  tierHp: [1, 2, 3],                // v11 tier: fixed HP damage by result: glancing 1, light 2, heavy 3 (the heavy blow is a dial in the sim); disabling takes the target out
+  bareHp: 1,                        // bare hands, -1 HP per blow (minimum 0), and no bleeding
+  shockGlance: 1, shockLight: 2,    // graded shock (D-167): glancing -1 flat, light -2 flat, to the victim's next attack only
+  bleedLight: 1, bleedHeavy: 2,     // HP lost at the end of each round while bleeding
+  bleedOpt: true,                   // blade-bleed, on by default since v12: a light blow from a weapon starts light bleeding at that place on a d6 of 1 or 2 (when it is not already bleeding)
+  bleedOptMax: 2,
+  places: ['chest', 'abdomen', 'weapon arm', 'shield arm', 'legs', 'head', 'neck'],   // R125: every landed blow strikes one of seven places
+  placeWeight: [25, 20, 15, 15, 15, 7, 3],                                            // stand-ins, rolled on d100
+  neckExtra: 1,                     // R122: bleeding at the neck costs one more a round (light 2, heavy 3)
+  travSev: false,                   // dial: the traveler can suffer severe trauma by escalation (R80); off by the creator's ruling for the prologue (D-171)
+  thr: [3, 6, 14],                  // lowest margin of light, heavy, disabling (t1, t2, t3)
+  thrGuard3: 17,                    // v14: the disabling threshold for blows against guards and Mazhir (t3_guard); the traveler's stays 14
+  ceilingGrade: 2,                  // CEILING_GRADE (M9): a blow against the traveler tops out at heavy, so no single blow from full takes him out
+  bonusCap: 4,                      // BONUS_CAP: blessing + flank + surprise + opening + draught + slip, cap on one traveler attack
+  // actions (notches on the attack pool, flat on defense)
+  pressAtk: 2, pressDef: -2,
+  guardAtk: -2, guardDef: 2,        // G1 Guard: attack -2; +2 defense against the guarded foe only
+  opening: 2,                       // a guard's miss against a Guarding traveler earns the opening: +2 to his next attack (no stacking with the bind)
+  bindAtk: -2,                      // the Warrior's bind: the guard who missed attacks at -2 next round
+  slipFoeAtk: -4, slipHit: 2,       // the Rogue's slip: the foe's next attack at -4; the Rogue's next strike +2 to hit
+  rogueFlankDie: 3,                 // the Rogue's +1D (3 notches) on his first attack of a fight against a flanked or surprised foe
+  steadyGuard: 1,                   // the Devotee's steadying: next Guard +1 defense
+  flank: 2, surprise: 2,            // defense penalties of a flanked or surprised guard
+  divided: 2,                       // divided-defense bonus: +2 to a guard's attack when two or more guards are on the traveler (S5)
+  ward: true,                       // the ward: once per fight the first blow that lands on the traveler is turned aside completely (S4, S5)
+  bless: 0,                         // flat bonus to hit in S4 and S5 (0: the ward replaces the blessing)
+  draughtBonus: 3, draughtDie: 3,   // the sleeping draught: attacks on the sleeper +3; he sleeps 1D3 rounds; sleeper defense -4
+  sleepDef: -4,
+  // intents carry NO modifiers
+  mix: 'even',                      // even (50/50), agg (70/30), caut (30/70): All in / Wary for a guard above half HP (and for Mazhir at any HP)
+  mixes: { even: [50, 50], agg: [70, 30], caut: [30, 70] },
+  lowHp: [30, 30, 40],              // at or below half HP: All in, Wary, Breaking (where the scene allows Breaking)
+  shout: 3,                         // d6 <= 3: a rescuer's shout gives the second guard's intent (50 percent of rounds)
+  // the lobby, second wave (S5), D-162
+  breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
+  breakFrom: 4, turnRound: 3,       // round 3: if no guard is on him, the guard with the LEAST HP turns
+  // clocks
+  hurtRound: 4, reinforceRound: 7,  // S5: companion hurt at the end of round 4 if the fight goes on; reinforcement guard joins at round 7
+  rescuers: ['Dhaurek', 'Nurai', 'Tovi', 'Esheva'],   // names for the guard each rescuer is holding (S5)
+  tavernRounds: 6, maxRounds: 40,   // the tavern break-up; a technical stop elsewhere
+  careNum: 9, careDen: 10,          // the cleric's care between scenes: HP to at least 90 percent
+  careLossNum: 1, careLossDen: 5,   // she tends him unasked when he has lost 20 percent or more of his HP, or is bleeding
+  // fighters
+  guard:  { attack: 8,  defense: 8, hp: 6,  armor: 1, init: 1 },
+  mazhir: { attack: 11, defense: 4,  hp: 16, armor: 0, init: 2 },
+  hpMod: 2,                         // D-166: attribute and race modifiers are not yet set: +2 for every class (stand-in)
+  classes: {                        // hp is the level 1 base; the modifier is added
+    Warrior: { weapon: 15, defense: 7, hp: 12, init: 2 },
+    Rogue:   { weapon: 13, defense: 7, hp: 10, init: 3 },
+    Scout:   { weapon: 13, defense: 7, hp: 10, init: 3 },
+    Devotee: { weapon: 12, defense: 7, hp: 8,  init: 1 }
+  }
+};
+const CLASSES = ['Warrior', 'Rogue', 'Scout', 'Devotee'];
+const GRADES = ['glancing', 'light', 'heavy', 'disabling'];
+const ACT_NAME = { S: 'Strike', P: 'Press', G: 'Guard', B: 'Block', L: 'Slip', T: 'Steadying', N: 'Bind', Q: 'Strike an engaged guard', D: 'Sleeping draught', W: 'Take the sword' };
+const INTENT_NAME = { A: 'All in', W: 'Wary', B: 'Breaking' };
+const INTENT_TEXT = { A: 'he is winding up for a big swing', W: 'he is hanging back, watching your blade', B: 'his eyes keep going to the door' };
+const SCENES = {
+  S1a: 'The tavern brawl with Mazhir (S1a)',
+  S2b: 'The cross-passage and the dropped sword (S2b)',
+  S3: 'The guard and the village prisoner (S3)',
+  S4: 'The lobby, first wave (S4)',
+  S5: 'The lobby, second wave (S5)',
+  S6: 'The whole escape (S2b, S3, S4, S5)'
+};
+const PLANS = { S1a: ['S1a'], S2b: ['S2b'], S3: ['S3'], S4: ['S4'], S5: ['S5'], S6: ['S2b', 'S3', 'S4', 'S5'] };
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function sgn(n) { return (n >= 0 ? '+' : '') + n; }
+function dn(n) {
+  n = Math.max(n, 0);
+  const nd = Math.floor(n / 3), k = n % 3;
+  if (nd === 0) return k ? '+' + k : '0';
+  return k ? nd + 'D+' + k : nd + 'D';
+}
+function rnd(S) {
+  S.rng = (S.rng + 0x6D2B79F5) | 0;
+  let t = S.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function d6(S) { return Math.floor(rnd(S) * 6) + 1; }
+function d100(S) { return Math.floor(rnd(S) * 100) + 1; }
+function rollN(S, n) {
+  n = Math.max(n, 0);
+  const nd = Math.floor(n / 3), k = n % 3, ds = [];
+  let sum = k;
+  for (let i = 0; i < nd; i++) { const v = d6(S); ds.push(v); sum += v; }
+  return [sum, ds];
+}
+function gradeOf(margin, thr) {
+  if (margin < 0) return null;
+  if (margin >= thr[2]) return 3;
+  if (margin >= thr[1]) return 2;
+  if (margin >= thr[0]) return 1;
+  return 0;
+}
+function hpLost(R, g, armor, bare) { return Math.max(0, R.tierHp[g] - armor - (bare ? R.bareHp : 0)); }
+const BLEED_NAME = ['none', 'light', 'heavy'];
+const WOUND_NAME = ['light wound', 'heavy wound', 'severe trauma'];
+
+function zeroPlaces() { const o = {}; RULES.places.forEach(p => { o[p] = 0; }); return o; }
+function zeroFlags() { const o = {}; RULES.places.forEach(p => { o[p] = false; }); return o; }
+// the worst bleeding anywhere (what the policies and the Bind button look at) and the wound counts by rank, kept from the places
+function syncF(f) {
+  f.bleed = Math.max.apply(null, RULES.places.map(p => f.bl[p]));
+  f.w = [0, 0, 0];
+  RULES.places.forEach(p => { if (f.wd[p] > 0) f.w[f.wd[p] - 1]++; });
+}
+function bleedRate(R, f) { let n = 0; R.places.forEach(p => { if (f.bl[p]) n += f.bl[p] + (p === 'neck' ? R.neckExtra : 0); }); return n; }
+function rollPlace(S) {
+  let v = d100(S) - 1;
+  for (let i = 0; i < S.R.places.length; i++) { if (v < S.R.placeWeight[i]) return S.R.places[i]; v -= S.R.placeWeight[i]; }
+  return S.R.places[S.R.places.length - 1];
+}
+function mkFighter(o) {
+  return Object.assign({
+    id: 0, name: '', side: 'G', cls: null, skill: 0, bdef: 0, blood: 0, maxb: 0, armor: 0, init: 0, bare: false, rogue: false, maz: false,
+    shock: 0, heavy: 0, bleed: 0, bound: false, w: [0, 0, 0], wd: zeroPlaces(), bl: zeroPlaces(), bpg: zeroPlaces(), bnd: zeroFlags(), swordDown: false, prone: false, acted_r: 0, forfeit_r: 0, out: false, distracted: false, surprised: false, hit_round: null, rogue_used: false, action: 'S',
+    opening: false, soul_spent: false, hvy_n: 0, sleep_until: 0, scramble: false, draught_used: false, intent: null, leaving: false,
+    blocked: false, fled: false, bound_round: 0, slip_pen: false, slip_used: false, steady_used: false, slip_bonus: false,
+    steady_guard: false, def_extra: 0, interrupted: false, callout: false, callout_used: false, guarded: null, g_run: 0, ward_used: false
+  }, o);
+}
+function makeTrav(R, cls, bare) {
+  const c = R.classes[cls];
+  const hp = Math.max(1, c.hp + R.hpMod);
+  return mkFighter({ id: -1, name: 'You', side: 'T', cls: cls, skill: c.weapon, bdef: c.defense, blood: hp, maxb: hp, armor: 0, init: c.init, bare: !!bare, rogue: cls === 'Rogue' });
+}
+function makeGuard(R, k) {
+  const g = R.guard;
+  return mkFighter({ name: k === 0 ? 'Guard' : 'Guard ' + k, side: 'G', skill: g.attack, bdef: g.defense, blood: g.hp, maxb: g.hp, armor: g.armor, init: g.init });
+}
+function makeMaz(R) {
+  const m = R.mazhir;
+  return mkFighter({ name: 'Mazhir', side: 'G', skill: m.attack, bdef: m.defense, blood: m.hp, maxb: m.hp, armor: m.armor, init: m.init, bare: true, maz: true });
+}
+function newAcc() {
+  return { rounds: 0, tatk: 0, tland: 0, gatk: 0, gland: 0, dmg_taken: 0, fled: 0, runner: 0, seized: 0, reinf: 0, hurt: 0, ward: 0,
+           esc_t: 0, esc_g: 0, sword_drop: 0, wdrop_g: 0, leg_t: 0, leg_g: 0, forfeit: 0, pulled: 0, neck_t: 0, neck_g: 0, callout: 0, draughts: 0, blocks: 0, m9full: 0, m9half: 0, tr_rounds: 0, two_rounds: 0, brk_off: 0, capped: 0, care: [],
+           tw0: 0, tw1: 0, tw2: 0, tw3: 0, gw0: 0, gw1: 0, gw2: 0, gw3: 0, bleed_t: 0, bleed_g: 0, binds: 0, bleed_hp: 0, care_n: 0, care_heal: 0, gbleed_out: 0 };
+}
+
+function sceneOpts(R, scen) {
+  const o = { scene: scen, max_rounds: R.maxRounds, rescue: true, tavern: false, knock: false, pickup: false, divided: false, bless: 0,
+              ceiling: true, ceiling_foe: false, soul: false, draught: true, intents: true, can_break: true, shout: false, rescuer: false,
+              lobby: false, ward: false, clock: true };
+  if (scen === 'S1a') Object.assign(o, { max_rounds: R.tavernRounds, rescue: false, tavern: true, knock: true, ceiling_foe: true, soul: false, draught: false, can_break: false });
+  else if (scen === 'S2b') o.pickup = true;
+  else if (scen === 'S4') { o.rescuer = true; o.bless = R.bless; o.ward = !!R.ward; }
+  else if (scen === 'S5') { o.rescuer = true; o.divided = true; o.can_break = false; o.shout = true; o.lobby = true; o.bless = R.bless; o.ward = !!R.ward; }
+  return o;
+}
+
+function pickIntent(S, g) {
+  const R = S.R, x = d100(S);
+  const mix = R.mixes[R.mix] || R.mixes.even;
+  if (g.maz) return x <= mix[0] ? 'A' : 'W';
+  if (g.blood * 2 > g.maxb) return x <= mix[0] ? 'A' : 'W';
+  const w = R.lowHp;
+  if (x <= w[0]) return 'A';
+  if (x <= w[0] + w[1]) return 'W';
+  return S.o.can_break ? 'B' : 'W';
+}
+
+function L(S, kind, text, dice) {
+  if (S.nolog) return;
+  S.log.push({ k: kind, t: text, d: dice || '' });
+}
+function rescuerOf(S, f) { const n = S.R.rescuers; return n[f.id % n.length]; }
+function foeById(S, id) { return S.foes.find(f => f.id === id) || null; }
+function lowest(list, S) { return list.reduce((b, f) => (b === null || f.blood < b.blood || (f.blood === b.blood && f.id < b.id)) ? f : b, null); }
+function highest(list) { return list.reduce((b, f) => (b === null || f.blood > b.blood || (f.blood === b.blood && f.id < b.id)) ? f : b, null); }
+function isFlanked(S, d) { return !!(d.distracted || (S.o.lobby && d.side === 'G' && !S.lb.on.includes(d.id))); }
+
+// one landed blow of grade g on defender d at place loc (apply_hit13). Returns [HP lost, event, info]; info says whether bleeding started, the blade-bleed d6, and any escalation.
+function applyHit(S, d, aBare, g, r, loc) {
+  const R = S.R;
+  const info = { bleed: false, roll: null, esc: false, dropped: false, newBleed: false };
+  const bleed0 = d.bleed;
+  const raw = g === 3 ? d.blood : Math.max(0, R.tierHp[g] - d.armor - (aBare ? R.bareHp : 0));
+  const wb = d.wd[loc];
+  let lost;
+  if (g === 3) { lost = d.blood; d.blood = 0; d.out = true; d.wd[loc] = Math.max(wb, 2); }
+  else {
+    lost = raw; d.blood -= lost;
+    if (d.blood <= 0) { d.blood = 0; d.out = true; }
+    if (g === 0 || g === 1) d.shock = g === 0 ? R.shockGlance : R.shockLight;
+    else d.heavy = Math.min(2, d.heavy + 1);
+    if (g >= 1) {
+      if (wb >= 2 && (d.side !== 'T' || R.travSev)) {
+        // R80: a further wound to a place that already has a heavy wound is severe trauma, with heavy bleeding there
+        d.wd[loc] = 3;
+        if (!aBare) { d.bl[loc] = 2; info.newBleed = true; }
+        d.heavy = Math.max(d.heavy, 1);
+        info.esc = true;
+        if (loc === 'weapon arm') {
+          if (d.side === 'T' && !d.bare) { d.bare = true; d.swordDown = true; info.dropped = true; }    // R81
+          else if (d.side === 'G' && !d.maz) info.dropped = true;
+        }
+        if (d.side === 'G' && !d.maz) d.out = true;
+      } else {
+        d.wd[loc] = Math.max(wb, g);
+        if (g === 2 && !aBare) { if (!d.bl[loc]) info.newBleed = true; d.bl[loc] = Math.max(d.bl[loc], 1); }
+      }
+    }
+    if (g === 1 && R.bleedOpt && !aBare && !d.out && d.bl[loc] === 0) {
+      info.roll = d6(S);
+      if (info.roll <= R.bleedOptMax) { d.bl[loc] = 1; info.newBleed = true; }
+    }
+  }
+  syncF(d);
+  info.bleed = bleed0 === 0 && d.bleed > 0;
+  if (d.side === 'G' && d.hit_round === null) d.hit_round = r;
+  return [lost, null, info];
+}
+
+// one attack of a on d. Returns true when the round's attacks must stop.
+function doAttack(S, a, d, r, free) {
+  const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, lb = S.lb, acc = S.acc;
+  let pen = 0;
+  const notes = [];
+  if (a === trav) {
+    const am = free ? 0 : (a.action === 'P' ? R.pressAtk : a.action === 'G' ? R.guardAtk : 0);
+    if (am) { pen += am; notes.push(ACT_NAME[a.action] + ' ' + sgn(am)); }
+  } else {
+    if (a.bound_round === r) { pen += R.bindAtk; notes.push('bound ' + sgn(R.bindAtk)); }
+    if (a.slip_pen) { a.slip_pen = false; pen += R.slipFoeAtk; notes.push("the Rogue's slip " + sgn(R.slipFoeAtk)); }
+  }
+  if (a.bare) { pen -= 3; notes.push('bare hands -1D'); }
+  let shockFlat = 0;
+  if (a.shock) { shockFlat = a.shock; a.shock = 0; notes.push('shock -' + shockFlat + ' flat'); }
+  if (a.heavy) { pen -= 3 * a.heavy; notes.push('heavy wound -' + a.heavy + 'D'); }
+  if (a === trav && a.rogue && !a.rogue_used) {
+    if (d.surprised || isFlanked(S, d)) { pen += R.rogueFlankDie; notes.push('rogue +1D'); }
+  }
+  if (a === trav) a.rogue_used = true;
+  let nAtt = a.skill + pen;
+  if (nAtt < R.minPool) { nAtt = R.minPool; notes.push('floor 1D'); }
+  const rr = rollN(S, nAtt), baseRoll = rr[0], ds = rr[1];
+  let flat = -shockFlat, dmod = 0;
+  const dnotes = [];
+  if (d === trav) {
+    let amDef = d.action === 'P' ? R.pressDef : d.action === 'G' ? R.guardDef : 0;
+    if (d.action === 'P' && S.readIds.includes(a.id) && a.intent === 'W') { amDef = 0; dnotes.push('Press read right (Wary): no ' + sgn(R.pressDef)); }
+    if (amDef > 0 && d.action === 'G' && d.guarded !== a.id) {
+      amDef = 0;
+      const gn = d.guarded !== null && foeById(S, d.guarded) ? foeById(S, d.guarded).name : 'no one';
+      dnotes.push('Guard is against ' + gn + ' only: no +' + R.guardDef + ' against ' + a.name);
+    }
+    dmod = amDef + d.def_extra;
+    if (d.prone) { dmod -= 2; dnotes.push('prone -2'); }
+    if (amDef) dnotes.push(ACT_NAME[d.action] + ' ' + sgn(amDef));
+    if (d.def_extra) dnotes.push('steadied Guard +' + d.def_extra);
+  }
+  if (a === trav) {
+    const sp = d.surprised ? R.surprise : 0;
+    const fp = isFlanked(S, d) ? R.flank : 0;
+    const osz = a.opening ? R.opening : 0;
+    const dp = d.sleep_until >= r ? R.draughtBonus : 0;
+    const sl = a.slip_bonus ? R.slipHit : 0;
+    const tot = o.bless + sp + fp + osz + dp + sl;
+    if (a.opening) { a.opening = false; }
+    if (a.slip_bonus) a.slip_bonus = false;
+    flat += Math.min(R.bonusCap, tot);
+    if (tot) {
+      const parts = [];
+      if (o.bless) parts.push('bless ' + o.bless);
+      if (sp) parts.push('surprise ' + sp);
+      if (fp) parts.push('flank ' + fp);
+      if (osz) parts.push('opening ' + osz);
+      if (dp) parts.push('draught ' + dp);
+      if (sl) parts.push('slip ' + sl);
+      notes.push('bonus ' + Math.min(R.bonusCap, tot) + ' (' + parts.join(' + ') + (tot > R.bonusCap ? ', capped from ' + tot : '') + ')');
+    }
+  }
+  if (d === trav && o.divided) {
+    const on = lb.on.map(id => foeById(S, id)).filter(f => f && !f.out && f.sleep_until < r);
+    if (on.length >= 2) { flat += R.divided; notes.push('divided defense +' + R.divided); }
+  }
+  const att = baseRoll + flat;
+  if (d.sleep_until >= r && d !== trav) { dmod += R.sleepDef; dnotes.push('senseless ' + R.sleepDef); }
+  const de = d.bdef + dmod;
+  const margin = att - de;
+  let g = gradeOf(margin, d.side === 'G' ? [R.thr[0], R.thr[1], R.thrGuard3] : R.thr);
+  if (a === trav) acc.tatk++; else acc.gatk++;
+  const dice = dn(nAtt) + ' [' + ds.join(',') + ']' + (flat ? ' ' + sgn(flat) : '') + ' = ' + att + ' vs defense ' + de + ', margin ' + sgn(margin) + ', ' + (g === null ? 'miss' : GRADES[g]) +
+    (notes.length || dnotes.length ? '  (' + notes.concat(dnotes).join('; ') + ')' : '');
+  const youA = a === trav;
+  const verb = free ? 'take the free strike at' : (a.action === 'P' ? 'press' : a.action === 'G' ? 'cut back from your guard at' : 'strike');
+  if (g === null) {
+    const guarding = d === trav && d.action === 'G' && !d.scramble;
+    let txt;
+    if (youA) txt = 'You ' + verb + ' ' + d.name + ' and miss.';
+    else txt = a.name + ' swings and misses';
+    if (guarding && !youA) {
+      if (a.id !== d.guarded) {
+        const gf = foeById(S, d.guarded);
+        txt += ': you are guarding against ' + (gf ? gf.name : 'no one') + ', not ' + a.name + ', so nothing is earned.';
+      } else {
+        const warriorBind = d.cls === 'Warrior';
+        const nalive = foes.filter(f => !f.out).length;
+        const useBind = warriorBind && (nalive >= 2 || a.blood * 2 > a.maxb);
+        if (useBind) {
+          a.bound_round = r + 1;
+          txt += ': your guard holds. The Warrior binds his blade (' + a.name + ' attacks at ' + sgn(R.bindAtk) + ' next round); no opening, since the two do not stack.';
+        } else {
+          d.opening = true;
+          txt += ': your guard holds. The opening is yours (+' + R.opening + ').';
+        }
+      }
+    } else if (!youA) txt += '.';
+    L(S, youA ? 'you' : 'foe', txt, dice);
+    return false;
+  }
+  let capped = false;
+  if (((d === trav && o.ceiling) || (d !== trav && o.ceiling_foe)) && g > R.ceilingGrade) { g = R.ceilingGrade; capped = true; acc.capped++; }
+  if (d === trav && o.ward && !d.ward_used) {
+    d.ward_used = true; acc.ward++; st.landed++; acc.gland++;
+    L(S, 'ward', a.name + ' lands a blow, but the ward turns it aside completely: no damage, no shock.', dice + ' [ward]');
+    return false;
+  }
+  st.landed++;
+  if (youA && !free && d.intent === 'B' && (a.action === 'S' || a.action === 'P')) d.interrupted = true;
+  if (youA) acc.tland++; else acc.gland++;
+  const before = d.blood;
+  const loc = rollPlace(S);
+  const hv = applyHit(S, d, a.bare, g, r, loc);
+  const lost = hv[0], info = hv[2];
+  acc[(d === trav ? 'tw' : 'gw') + g]++;
+  if (info.bleed) acc[d === trav ? 'bleed_t' : 'bleed_g']++;
+  if (loc === 'neck' && info.newBleed && !info.esc) acc[d === trav ? 'neck_t' : 'neck_g']++;
+  if (o.lobby && youA && d.side === 'G' && !d.out && !lb.on.includes(d.id)) lb.pending.push(d.id);
+  if (!youA) acc.dmg_taken += lost;
+  if (o.knock && g >= 2) {
+    d.hvy_n++;
+    if (d.hvy_n >= 2 || before * 2 < d.maxb) d.out = true;
+  }
+  // narration: the place is named for every landed blow
+  const blow = GRADES[g] + ' blow to the ' + loc;
+  let txt;
+  if (youA) txt = 'You ' + verb + ' ' + d.name + ': ' + blow + (capped ? ' (counted as heavy)' : '') + ', ' + (lost ? lost + ' HP lost' : 'no HP lost') + ', ' + d.blood + ' left';
+  else txt = a.name + ' hits you: ' + blow + (capped ? ' (a disabling blow counts as heavy: no single blow from full takes you out)' : '') + ', ' + (lost ? lost + ' HP lost' : 'no HP lost') + ', ' + d.blood + ' left';
+  const whose = d === trav ? 'your' : 'his';
+  if (g === 0) txt += '; shock -' + R.shockGlance + ' to ' + whose + ' next attack';
+  else if (g === 1) txt += '; light wound; shock -' + R.shockLight + ' to ' + whose + ' next attack';
+  else if (g === 2) txt += '; heavy wound, -' + d.heavy + 'D to ' + whose + ' attacks while it lasts';
+  else txt += '; severe trauma';
+  if (g === 2 && !a.bare && !d.out && !info.esc) txt += '; light bleeding at the ' + loc;
+  if (info.roll !== null) txt += ' (blade cut, d6 ' + info.roll + (info.newBleed ? ': light bleeding starts at the ' + loc + ')' : ': no bleeding)');
+  if (d.out && !(info.esc && d !== trav)) txt += '. ' + (d === trav ? 'You are down' : d.name + (d.blood <= 0 ? ' is out' : ' is knocked down'));
+  txt += '.';
+  L(S, youA ? 'hit' : 'dmg', txt, dice);
+  if (info.esc) {
+    if (d === trav) {
+      acc.esc_t++;
+      let m = 'A second wound to the ' + loc + ': severe trauma' + (a.bare ? '' : ', heavy bleeding there');
+      if (info.dropped) { acc.sword_drop++; m += '; your sword falls'; }
+      if (loc === 'legs') {
+        acc.leg_t++;
+        m = 'A second wound to the legs: severe trauma, your leg is severed. You scream and drop to the ground';
+        if (d.acted_r !== r) { d.forfeit_r = r; acc.forfeit++; m += '; you forfeit your attack this round'; }
+        if (o.rescuer) { acc.pulled++; m += '; ' + R.rescuers[r % R.rescuers.length] + ' pulls you up at once (next initiative -2)'; }
+        else { d.prone = true; m += '; you are prone (defense -2) and your next action is standing up'; }
+      }
+      L(S, 'bad', m + '.');
+    } else {
+      acc.esc_g++;
+      if (loc === 'legs') { acc.leg_g++; L(S, 'good', d.name + ' screams and falls, his leg severed.'); }
+      else {
+        if (info.dropped) acc.wdrop_g++;
+        L(S, 'good', 'A second wound to his ' + loc + ': severe trauma; ' + d.name + (d.maz ? ' stays up (the brawl rule decides)' : ' is out') + (info.dropped ? ', his weapon falls' : '') + '.');
+      }
+    }
+  }
+  if (d === trav) {
+    let ended = false;
+    if (o.rescue && (d.out || d.blood * 2 < trav.maxb)) { st.result = 'rescued'; ended = true; }
+    else if (!o.rescue && d.out) { st.result = 'loss'; ended = true; }
+    if (ended) {
+      if (before === trav.maxb) acc.m9full++;
+      else if (before * 2 > trav.maxb) acc.m9half++;
+    }
+    return ended;
+  }
+  if (foes.every(f => f.out)) { st.result = 'win'; return true; }
+  return false;
+}
+
+// ---- rounds
+function activeFoes(S) { return S.foes.filter(f => !f.out); }
+function awakeFoes(S, r) { return activeFoes(S).filter(f => f.sleep_until < r); }
+function targetDefault(S) { return lowest(activeFoes(S), S); }
+
+function beginRound(S) {
+  const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, lb = S.lb, acc = S.acc, lob = o.lobby;
+  S.r += 1;
+  const r = S.r;
+  L(S, 'round', 'Round ' + r, '');
+  st.landed = 0;
+  S.readIds = [];
+  S.pre = null;
+  S.picked = false;
+  foes.forEach(f => { f.intent = null; f.interrupted = false; f.callout = false; });
+  if (o.pickup && r === 1) { trav.action = 'G'; trav.scramble = true; trav.guarded = foes[0].id; }
+  foes.forEach(f => {
+    if (f.hit_round !== null && f.hit_round < r) f.distracted = false;
+    if (r > 1) f.surprised = false;
+  });
+  foes.forEach(f => {
+    if (f.leaving) {
+      f.leaving = false;
+      if (f.out || f.sleep_until >= r) return;
+      L(S, 'sys', f.name + ' withdraws, as his Breaking said he would. You take the free strike.');
+      doAttack(S, trav, f, r, true);
+      if (f.out) L(S, 'good', f.name + ' goes down to the free strike and does not get away.');
+      else {
+        f.out = true; f.fled = true; acc.fled++;
+        if (o.scene === 'S3') acc.seized++;
+        L(S, 'bad', f.name + ' gets away' + (o.scene === 'S3' ? ' and reaches the prisoner' : '') + '.');
+      }
+    }
+  });
+  if (o.clock && o.scene === 'S5' && r === R.reinforceRound && !foes.every(f => f.out)) {
+    const ng = makeGuard(R, foes.length + 1);
+    ng.id = foes.length;
+    foes.push(ng);
+    acc.reinf++;
+    L(S, 'bad', 'The clock: the companions at the arch tire, and ' + ng.name + ' joins the fight.');
+  }
+  const active = activeFoes(S);
+  let turned = null;
+  if (lob && active.length) {
+    lb.on = lb.on.filter(id => { const f = foeById(S, id); return f && !f.out; });
+    lb.join.forEach(id => {
+      const f = foeById(S, id);
+      if (f && !f.out && !lb.on.includes(id)) {
+        lb.on.push(id); acc.brk_off++;
+        L(S, 'bad', f.name + ' breaks off from ' + rescuerOf(S, f) + ' and joins the attack on you.');
+      }
+    });
+    lb.join = [];
+    const pend = lb.pending.map(id => foeById(S, id)).filter(f => f && !f.out);
+    lb.pending = [];
+    const awk = active.filter(f => f.sleep_until < r);
+    if (!lb.on.length && awk.length) {
+      const cands = pend.filter(f => awk.includes(f));
+      let pick = null;
+      if (cands.length) pick = highest(cands);
+      else if (r >= R.turnRound) pick = lowest(awk, S);
+      if (pick) {
+        lb.on.push(pick.id); turned = pick;
+        L(S, 'bad', pick.name + ' turns on you, leaving ' + rescuerOf(S, pick) + ' (one at a time).');
+      }
+    }
+    if (r >= R.breakFrom && lb.on.length) {
+      awk.forEach(f => { if (!lb.on.includes(f.id) && d100(S) <= R.breakOff) lb.join.push(f.id); });
+    }
+    lb.heard = false;
+    if (lb.join.length) lb.heard = d6(S) <= R.shout;
+  }
+  if (!active.length) { st.result = 'win'; S.pre = { r: r, order: [], init: [], read: [], hidden: [], tell: [], scoutFirst: false }; endRound(S, 0); return; }
+  const raw = [];
+  [trav].concat(active).forEach((fi, idx) => { const v = d6(S); raw.push({ f: fi, idx: idx, v: v, tot: v + fi.init }); });
+  const awake = active.filter(f => f.sleep_until < r);
+  const tgt = targetDefault(S);
+  const read = [], hidden = [];
+  awake.forEach(f => { f.intent = pickIntent(S, f); });
+  if (tgt.intent) read.push({ id: tgt.id, intent: tgt.intent });
+  if (o.shout && awake.length >= 2) {
+    if (d6(S) <= R.shout) {
+      const sec = lowest(awake.filter(f => f !== tgt), S);
+      read.push({ id: sec.id, intent: sec.intent });
+    }
+  }
+  S.readIds = read.map(x => x.id);
+  awake.forEach(f => { if (!S.readIds.includes(f.id)) hidden.push({ id: f.id, intent: f.intent }); });
+  raw.sort((x, y) => (y.tot - x.tot) || (x.idx - y.idx));
+  let order = raw.map(x => x.f);
+  const scoutFirst = trav.cls === 'Scout' && tgt.intent === 'B';
+  if (scoutFirst && order[0] !== trav) { order = order.filter(x => x !== trav); order.unshift(trav); }
+  S.pre = {
+    r: r, order: order.map(f => f === trav ? 'T' : f.id),
+    init: raw.slice().sort((x, y) => x.idx - y.idx).map(x => ({ id: x.f === trav ? 'T' : x.f.id, name: x.f.name, v: x.v, init: x.f.init, tot: x.tot })),
+    read: read, hidden: hidden, tell: lb.join.slice(), heard: lb.heard, scoutFirst: scoutFirst, turned: turned ? turned.id : null
+  };
+  S.pre.names = order.map(f => f.name);
+  L(S, 'sys', 'Initiative: ' + raw.slice().sort((x, y) => x.idx - y.idx).map(x => x.f.name + ' ' + x.v + '+' + x.f.init + '=' + x.tot).join('; ') +
+    '. Order: ' + S.pre.names.join(', ') + (scoutFirst ? " (the Scout's step: you strike first against a Breaking guard)" : '') + '.');
+  read.forEach(x => L(S, 'read', 'Read: ' + foeById(S, x.id).name + ', ' + INTENT_TEXT[x.intent] + ' (' + INTENT_NAME[x.intent] + ').'));
+  if (lb.join.length) L(S, 'read', 'Tell: ' + lb.join.map(id => 'the one on ' + rescuerOf(S, foeById(S, id))).join('; ') + ' is looking your way.');
+}
+
+function drawReady(S) {
+  const R = S.R, o = S.o, trav = S.trav, r = S.r;
+  if (!o.draught || trav.cls !== 'Devotee' || trav.draught_used) return false;
+  if (o.pickup && r === 1) return false;
+  const targets = activeFoes(S);
+  const awakeT = targets.filter(f => f.sleep_until < r);
+  return awakeT.length > 0 && (targets.length >= 2 || trav.blood * 4 < 3 * trav.maxb);
+}
+function edgeReady(S) {
+  const t = S.trav;
+  if (t.cls === 'Rogue' && !t.slip_used) return 'L';
+  if (t.cls === 'Devotee' && !t.steady_used && (t.shock || t.heavy)) return 'T';
+  return null;
+}
+
+// Callout candidates for the player (informed): returns [{id, why}]
+function calloutOptions(S) {
+  const o = S.o, trav = S.trav, r = S.r, lb = S.lb, out = [];
+  if (!o.rescuer) return { opts: out, reason: 'No rescuers are with you in this scene.' };
+  if (trav.callout_used) return { opts: out, reason: 'You have already called out this scene.' };
+  if (o.pickup && r === 1) return { opts: out, reason: 'Not while you scramble for the sword.' };
+  const awake = awakeFoes(S, r);
+  if (!awake.length) return { opts: out, reason: 'No guard is awake to call out.' };
+  if (o.lobby) {
+    awake.forEach(f => {
+      if (lb.join.includes(f.id)) out.push({ id: f.id, why: 'hold the guard about to break off' });
+      else if (lb.on.includes(f.id)) out.push({ id: f.id, why: 'hold the guard on you' });
+    });
+    if (!out.length) return { opts: out, reason: 'No guard is on you or about to break off.' };
+  } else if (awake.length === 1 && awake[0].intent === 'B') {
+    out.push({ id: awake[0].id, why: 'hold the guard who means to leave' });
+  } else return { opts: out, reason: 'A rescuer can hold a guard who is Breaking, or in the lobby second wave one who is on you or breaking off.' };
+  return { opts: out, reason: '' };
+}
+// the engine's own automatic Callout pick (informed: a marked guard, else the guard on him when under half HP; blind: the guard on him)
+function autoCalloutPick(S, informed) {
+  const o = S.o, trav = S.trav, r = S.r, lb = S.lb;
+  if (!o.rescuer || trav.callout_used || !awakeFoes(S, r).length || (o.pickup && r === 1)) return null;
+  const awake = awakeFoes(S, r);
+  if (o.lobby) {
+    const onl = awake.filter(f => lb.on.includes(f.id));
+    const mk = awake.filter(f => lb.join.includes(f.id));
+    if (informed && mk.length) return mk[0].id;
+    if (onl.length && (!informed || trav.blood * 2 < trav.maxb)) return highest(onl).id;
+    return null;
+  }
+  if (awake.length === 1 && informed && awake[0].intent === 'B') return awake[0].id;
+  return null;
+}
+
+// what the player can do this round: { key: {ok, why} }
+function availableActions(S) {
+  const R = S.R, o = S.o, trav = S.trav, r = S.r, lb = S.lb;
+  const A = {};
+  const yes = { ok: true, why: '' };
+  const no = why => ({ ok: false, why: why });
+  const scr = (o.pickup && r === 1) || trav.swordDown || trav.prone;
+  const tgt = S.choiceTarget !== null && S.choiceTarget !== undefined && foeById(S, S.choiceTarget) && !foeById(S, S.choiceTarget).out ? foeById(S, S.choiceTarget) : targetDefault(S);
+  const awake = awakeFoes(S, r);
+  const sw = trav.prone ? 'You are on the ground: your next action is getting to your feet.' : trav.swordDown ? 'Your sword is on the floor: your next action picks it up.' : 'You are scrambling for the sword this round.';
+  A.W = scr ? yes : no(o.pickup ? 'The sword is already in your hand.' : 'Nothing to pick up and you are on your feet.');
+  A.S = scr ? no(sw) : yes;
+  A.P = scr ? no(sw) : yes;
+  A.G = scr ? no(sw) : yes;
+  if (scr) A.N = no(sw);
+  else if (!trav.bleed) A.N = no('Bind works only while you are bleeding.');
+  else A.N = yes;
+  if (scr) A.B = no(sw);
+  else if (tgt && tgt.intent === 'B') A.B = yes;
+  else A.B = no('Block works only on a guard who is Breaking.');
+  const eg = o.lobby ? awake.filter(f => !lb.on.includes(f.id)) : [];
+  if (scr) A.Q = no(sw);
+  else if (!o.lobby) A.Q = no('Only in the lobby second wave, where guards are engaged with rescuers.');
+  else if (activeFoes(S).length < 2) A.Q = no('There is only one guard left.');
+  else if (!eg.length) A.Q = no('Every guard is already on you.');
+  else A.Q = yes;
+  // class edge
+  if (scr) A.E = no(sw);
+  else if (trav.cls === 'Warrior') A.E = no("The Warrior's bind works on its own: when a guard misses your Guard, he is at -2 next round.");
+  else if (trav.cls === 'Scout') A.E = no("The Scout's step works on its own: you strike first against a Breaking guard.");
+  else if (trav.cls === 'Rogue') A.E = trav.slip_used ? no('The slip is spent (once a fight).') : (tgt ? yes : no('No one to slip.'));
+  else A.E = trav.steady_used ? no('The steadying is spent (once a fight).') : (!(trav.shock || trav.heavy) ? no('Steadying works only when you are shocked or wounded.') : yes);
+  // draught
+  if (trav.cls !== 'Devotee') A.D = no("Only the Devotee has the sleeping draught.");
+  else if (!o.draught) A.D = no('No draught in the tavern.');
+  else if (trav.draught_used) A.D = no('The draught is spent.');
+  else if (scr) A.D = no(sw);
+  else if (!drawReady(S)) A.D = no('The draught is for a crowd or when you are under three-quarters HP.');
+  else A.D = yes;
+  const co = calloutOptions(S);
+  A.C = co.opts.length ? yes : no(co.reason);
+  return A;
+}
+
+function startChoice(S, c) {
+  return Object.assign({ act: 'S', target: null, guardTarget: null, callout: null, autoCallout: null, draught: false, autoDraught: false, deferred: false }, c || {});
+}
+
+// R7: the sensible choice (Guard vs All in, Press vs Wary, Strike or Block vs Breaking), made at the traveler's turn like the Python policy.
+// The Callout is decided separately at the start of the round (autoCalloutPick).
+function autoChoice(S) {
+  const R = S.R, o = S.o, trav = S.trav, r = S.r, pre = S.pre;
+  const ch = startChoice(S, { autoDraught: true });
+  if ((o.pickup && r === 1) || trav.swordDown || trav.prone) { ch.act = 'W'; return [ch, trav.prone ? 'on your feet first' : 'the sword first']; }
+  const d = targetDefault(S);
+  const read = pre.read.map(x => ({ g: foeById(S, x.id), i: x.intent }));
+  const live = read.filter(x => !x.g.callout);
+  const tgtI = read.find(x => x.g === d);
+  const why = (act, txt) => { ch.act = act; return [ch, txt]; };
+  if (!tgtI) {
+    if (trav.blood * 4 < 3 * trav.maxb) return why('G', 'HP under three-quarters');
+    if (activeFoes(S).length >= 2) return why('G', 'two guards');
+    if (d.blood * 2 < d.maxb) return why('P', d.name + ' is under half HP');
+    return why('S', 'nothing to react to');
+  }
+  if (d.callout) {
+    for (const x of live) if (x.i === 'A') { ch.guardTarget = x.g.id; return why('G', 'Read: ' + x.g.name + ' is All in, so Guard against him'); }
+    return why('S', 'Read: ' + d.name + ' is called out, so Strike');
+  }
+  for (const x of live) if (x.i === 'A') { ch.guardTarget = x.g.id; return why('G', 'Read: ' + x.g.name + ' is All in, so Guard against him'); }
+  if (tgtI.i === 'B') {
+    if (trav.cls === 'Scout') return why('S', "Read: he is Breaking, so Strike (the Scout's step)");
+    if (!d.soul_spent && d.blood > 2) { ch.target = d.id; return why('B', 'Read: he is Breaking and still has HP to spare, so Block (the simulation\'s R7 answer)'); }
+    return why('S', 'Read: he is Breaking, so Strike');
+  }
+  const e = edgeReady(S);
+  if (e) { ch.target = d.id; return why(e, 'Read: he is Wary and the class edge is ready'); }
+  if (drawReady(S)) return why('S', 'Read: he is Wary, so the sleeping draught takes the round');
+  return why('P', 'Read: he is Wary, so Press');
+}
+
+function resolveRound(S, choice) {
+  const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, lb = S.lb, acc = S.acc, lob = o.lobby, r = S.r;
+  const ch = startChoice(S, choice);
+  // Callout (free: it does not take the traveler's action)
+  let cid = ch.callout;
+  if (cid === null && ch.autoCallout) cid = autoCalloutPick(S, ch.autoCallout === 'informed');
+  if (cid !== null && cid !== undefined && !trav.callout_used && o.rescuer && !(o.pickup && r === 1)) {
+    const cand = foeById(S, cid);
+    if (cand && !cand.out) {
+      cand.callout = true; trav.callout_used = true; acc.callout++;
+      lb.join = lb.join.filter(id => id !== cand.id);
+      L(S, 'good', 'Callout: you name ' + cand.name + '. He makes no attack on you this round' + (cand.intent === 'B' ? ' and does not leave' : '') + '.');
+    }
+  }
+  const order = S.pre.order.map(x => x === 'T' ? trav : foeById(S, x));
+  let n_on = 0;
+  for (const a of order) {
+    if (a.out) continue;
+    let d;
+    if (a === trav) {
+      trav.acted_r = r;
+      if (trav.forfeit_r === r) {
+        L(S, 'you', 'You lie where you fell and forfeit your attack this round.');
+        continue;
+      }
+      if (trav.prone) {
+        trav.prone = false; trav.action = 'S';
+        L(S, 'you', 'You spend the action getting to your feet: no attack, and you defend at -2 until you are up.');
+        continue;
+      }
+      if (o.pickup && r === 1) {
+        L(S, 'you', 'You spend the round picking up the sword: no attack, but you count as Guarding (defense +' + R.guardDef + ').');
+        continue;
+      }
+      const targets = activeFoes(S);
+      if (!targets.length) break;
+      d = lowest(targets, S);
+      if (trav.swordDown) {
+        // R81: the sword is on the floor; this action picks it up (no attack; you count as Guarding, no opening)
+        trav.swordDown = false; trav.bare = false; trav.action = 'G'; trav.scramble = true; trav.guarded = d.id; trav.opening = false;
+        S.picked = true;
+        S.acts.G = (S.acts.G || 0) + 1;
+        L(S, 'you', 'You spend the round picking up your sword: no attack, but you count as Guarding (defense +' + R.guardDef + ').');
+        continue;
+      }
+      if (ch.deferred) {
+        const ac = autoChoice(S);
+        ch.act = ac[0].act; ch.target = ac[0].target; ch.guardTarget = ac[0].guardTarget; ch.autoDraught = true;
+        L(S, 'sys', 'Auto-play: ' + ac[1] + '.');
+      }
+      if (ch.target !== null && foeById(S, ch.target) && !foeById(S, ch.target).out) d = foeById(S, ch.target);
+      let act = ch.act;
+      if (act === 'Q') {
+        act = 'S';
+        const eng = targets.filter(f => lob && !lb.on.includes(f.id) && f.sleep_until < r);
+        if (eng.length) d = lowest(eng, S);
+      }
+      if (act === 'W') act = 'S';
+      if (act === 'N' && !trav.bleed) act = 'S';
+      trav.action = act;
+      trav.guarded = null;
+      if (act === 'G') {
+        let gt = (ch.guardTarget !== null && foeById(S, ch.guardTarget) && !foeById(S, ch.guardTarget).out) ? foeById(S, ch.guardTarget) : d;
+        trav.guarded = gt.id;
+        if (lob) {
+          const ons = lb.on.map(id => foeById(S, id)).filter(f => f && !f.out);
+          if (ons.length && !ons.some(f => f.id === trav.guarded)) trav.guarded = highest(ons).id;
+        }
+      }
+      trav.g_run = act === 'G' ? trav.g_run + 1 : 0;
+      trav.def_extra = 0;
+      let steadyNote = '';
+      if (act === 'G' && trav.steady_guard) { trav.def_extra = R.steadyGuard; trav.steady_guard = false; steadyNote = ' The steadying gives this Guard +' + R.steadyGuard + '.'; }
+      S.acts[act] = (S.acts[act] || 0) + 1;
+      if (act === 'G') {
+        const gf = foeById(S, trav.guarded);
+        L(S, 'you', 'You choose Guard against ' + (gf ? gf.name : 'the guard') + ' (+' + R.guardDef + ' defense against him only; your own attack is at ' + sgn(R.guardAtk) + ').' + steadyNote);
+      } else if (act === 'S' || act === 'P') {
+        // narrated by the attack itself
+      }
+      if (act === 'B' || act === 'L' || act === 'T' || act === 'N') {
+        if (act === 'N') {
+          acc.binds++;
+          // one Bind stops light bleeding at one place (the costliest first); heavy bleeding at a place takes two
+          let wp = null;
+          R.places.forEach(p => { if (trav.bl[p] && (wp === null || (trav.bl[p] + (p === 'neck' ? R.neckExtra : 0)) > (trav.bl[wp] + (wp === 'neck' ? R.neckExtra : 0)) ||
+            ((trav.bl[p] + (p === 'neck' ? R.neckExtra : 0)) === (trav.bl[wp] + (wp === 'neck' ? R.neckExtra : 0)) && trav.bl[p] > trav.bl[wp]))) wp = p; });
+          if (wp !== null) {
+            const was = trav.bl[wp];
+            if (was === 2) { trav.bpg[wp]++; if (trav.bpg[wp] >= 2) { trav.bl[wp] = 1; trav.bpg[wp] = 0; } }
+            else { trav.bl[wp] = 0; trav.bnd[wp] = true; trav.bound = true; }
+            syncF(trav);
+            L(S, 'good', 'You bind the wound at the ' + wp + ' instead of attacking (defense as Strike): bleeding there ' + BLEED_NAME[was] + ' to ' + BLEED_NAME[trav.bl[wp]] +
+              (was === 2 && trav.bl[wp] === 2 ? ' (one more Bind needed)' : '') + '.');
+          }
+        } else if (act === 'B') {
+          acc.blocks++;
+          if (d.intent === 'B') d.blocked = true;
+          L(S, 'you', 'You give up your attack and step into ' + d.name + "'s way: he cannot leave this round.");
+        } else if (act === 'L') {
+          trav.slip_used = true; d.slip_pen = true; trav.slip_bonus = true;
+          L(S, 'you', 'You slip out of the line: ' + d.name + "'s next attack is at " + sgn(R.slipFoeAtk) + "; your next strike gets +" + R.slipHit + ' to hit.');
+        } else {
+          trav.steady_used = true; trav.shock = 0; trav.heavy = 0; trav.steady_guard = true;
+          L(S, 'you', "You steady yourself: shock and the heavy wound's penalty are cleared; your next Guard gets +" + R.steadyGuard + '.');
+        }
+        continue;
+      }
+      // sleeping draught takes the place of the attack
+      if (o.draught && trav.cls === 'Devotee' && !trav.draught_used && (ch.draught || ch.autoDraught)) {
+        const awakeT = targets.filter(f => f.sleep_until < r);
+        if (awakeT.length && (targets.length >= 2 || trav.blood * 4 < 3 * trav.maxb)) {
+          const tg = ch.draught && ch.target !== null && foeById(S, ch.target) && foeById(S, ch.target).sleep_until < r && !foeById(S, ch.target).out ? foeById(S, ch.target) : lowest(awakeT, S);
+          const dur = (d6(S) - 1) % R.draughtDie + 1;
+          tg.sleep_until = r + dur;
+          trav.draught_used = true; acc.draughts++;
+          L(S, 'good', 'You use the sleeping draught instead of attacking: ' + tg.name + ' is senseless for ' + dur + ' more round(s) (1D' + R.draughtDie + '), defense ' + R.sleepDef + ', attacks on him +' + R.draughtBonus + '.');
+          continue;
+        }
+      }
+    } else {
+      if (a.sleep_until >= r) { L(S, 'sys', a.name + ' is senseless from the draught and does not attack.'); continue; }
+      if (lob && !lb.on.includes(a.id)) { L(S, 'sys', a.name + ' is engaged with ' + rescuerOf(S, a) + ' and ignores you.'); continue; }
+      if (a.callout) { L(S, 'sys', a.name + ' is held by a companion (the Callout) and does not attack you.'); continue; }
+      if (a.distracted) { L(S, 'sys', a.name + ' is distracted and does not attack.'); continue; }
+      if (a.surprised && r === 1) { L(S, 'sys', a.name + ' is surprised and does not attack.'); continue; }
+      d = trav;
+      n_on++;
+    }
+    if (doAttack(S, a, d, r, false)) break;
+  }
+  if (lob) { acc.tr_rounds += n_on >= 1 ? 1 : 0; acc.two_rounds += n_on >= 2 ? 1 : 0; }
+  endRound(S, n_on);
+}
+
+function endRound(S, n_on) {
+  const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, acc = S.acc, r = S.r;
+  const hid = (S.pre && S.pre.hidden) ? S.pre.hidden : [];
+  if (hid.length && !S.nolog) L(S, 'hid', 'Not read this round: ' + hid.map(x => foeById(S, x.id).name + ' was ' + INTENT_NAME[x.intent]).join('; ') + '.');
+  foes.forEach(f => {
+    if (f.intent === 'B' && !f.out && !f.blocked && !f.callout && !f.interrupted) f.leaving = true;
+    else if (f.intent === 'B' && !f.out && f.interrupted && !f.blocked && !f.callout) L(S, 'good', f.name + ' was hit while Breaking: interrupted, he stays (next round he picks his intent again).');
+    f.blocked = false;
+  });
+  if (!st.result) {
+    [trav].concat(foes).forEach(f => {
+      if (f.out || !f.bleed) return;
+      R.places.forEach(p => {
+        const lv = f.bl[p];
+        if (!lv || f.out) return;
+        const bl = Math.min(lv + (p === 'neck' ? R.neckExtra : 0), f.blood);
+        f.blood -= bl;
+        if (f === trav) { acc.dmg_taken += bl; acc.bleed_hp += bl; }
+        if (f.blood <= 0) { f.out = true; if (f !== trav) acc.gbleed_out++; }
+        L(S, f === trav ? 'dmg' : 'hit', 'Bleeding at the ' + p + ': ' + (f === trav ? 'you lose ' : f.name + ' loses ') + bl + ' HP, ' + f.blood + ' left' +
+          (f.out ? (f === trav ? '. You are down' : '. ' + f.name + ' bleeds out and is out of the fight') : '') + '.');
+      });
+    });
+    if (o.rescue && (trav.out || trav.blood * 2 < trav.maxb)) st.result = 'rescued';
+    else if (!o.rescue && trav.out) st.result = 'loss';
+    else if (foes.every(f => f.out)) st.result = 'win';
+  }
+  acc.rounds++;
+  if (o.clock && o.scene === 'S5' && r === R.hurtRound && !st.result) {
+    acc.hurt = 1;
+    L(S, 'bad', 'The clock: the fight is still going at the end of round ' + R.hurtRound + ', and a companion at the arch is hurt.');
+  }
+  if (st.landed === 0 && S.pre && S.pre.order.length) L(S, 'sys', 'No blow landed: an empty round.');
+  if (S.picked) { trav.scramble = false; trav.action = 'S'; }
+  if (o.pickup && r === 1) { trav.bare = false; trav.scramble = false; trav.action = 'S'; }
+  if (!st.result && r >= o.max_rounds) st.result = o.tavern ? 'broken' : 'stalled';
+}
+
+// ---- stages and chains
+// the cleric between scenes (D-152, D-165). A new scene starts the class edges, the ward and the Callout fresh whatever he answers.
+function newScene(S) {
+  const t = S.trav;
+  t.shock = 0; t.opening = false; t.action = 'S'; t.bound = false;
+  t.slip_used = false; t.steady_used = false; t.slip_bonus = false; t.steady_guard = false; t.def_extra = 0; t.ward_used = false;
+  t.guarded = null; t.g_run = 0; t.callout_used = false;
+  if (t.swordDown) { t.swordDown = false; t.bare = false; }
+  t.prone = false;
+}
+function careFloor(R, t) { return Math.floor((R.careNum * t.maxb + R.careDen - 1) / R.careDen); }
+function careObliged(S) {
+  const R = S.R, t = S.trav;
+  return (t.maxb - t.blood) * R.careLossDen >= t.maxb * R.careLossNum || t.bleed > 0;
+}
+// she tends him: bleeding stops, each wound drops a rank (a light wound clears), HP to at least 90 percent
+function tendHim(S, label, unasked) {
+  const R = S.R, t = S.trav, floor = careFloor(R, t), before = t.blood, wasBleeding = t.bleed > 0;
+  const hadWounds = t.w[0] + t.w[1] + t.w[2] > 0;
+  t.blood = Math.max(t.blood, floor);
+  R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; t.wd[p] = Math.max(0, t.wd[p] - 1); });
+  t.bound = false;
+  t.heavy = 0;
+  syncF(t);
+  S.acc.care_heal++;
+  const parts = [];
+  if (wasBleeding) parts.push('the bleeding is stopped');
+  if (hadWounds) parts.push('each wound is lowered a rank');
+  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (at least ' + floor + ')');
+  S.careText = 'Esheva tends you' + (unasked ? ' unasked' : '') + ': ' + parts.join('; ') + '.';
+  L(S, 'sys', 'Esheva tends you' + (unasked ? ' unasked' : '') + ' (' + label + '): ' + parts.join('; ') + '.');
+}
+function careVisit(S, label) {
+  newScene(S);
+  S.careLabel = label; S.careText = ''; S.offer = false; S.care = null; S.acc.care_n++;
+  if (careObliged(S)) { S.care = 'obliged'; tendHim(S, label, true); }
+  else { S.offer = true; S.care = 'offer'; }
+}
+function answerOffer(S, accept) {
+  if (!S.offer) return;
+  S.offer = false;
+  if (accept) { S.care = 'accepted'; tendHim(S, S.careLabel, false); }
+  else { S.care = 'declined'; S.careText = 'You declined: HP stays ' + S.trav.blood + ' of ' + S.trav.maxb + '.'; }
+}
+
+// the end-of-fight summary, one plain line for every fight
+function fightSummary(S) {
+  const t = S.trav, f = S.fs, acc = S.acc;
+  const took = f.hp0 - t.blood;
+  const gained = [0, 1, 2].map(i => t.w[i] - f.w0[i]);
+  const wl = [];
+  if (gained[0] > 0) wl.push(gained[0] + ' light');
+  if (gained[1] > 0) wl.push(gained[1] + ' heavy');
+  if (gained[2] > 0) wl.push(gained[2] + ' severe trauma');
+  const bh = acc.bleed_hp - f.bh0, started = acc.bleed_t - f.bs0 > 0;
+  const bstate = t.bleed ? BLEED_NAME[t.bleed] : (started || f.bleed0 ? (t.bound ? 'bound' : 'stopped') : 'none');
+  const txt = 'This fight: you took ' + took + ' HP (' + f.hp0 + ' to ' + t.blood + '); wounds: ' + (wl.length ? wl.join(', ') : 'none') + '; bleeding: ' + bstate + (bh ? ', ' + bh + ' HP lost to it' : '') + '.';
+  S.sum = txt;
+  L(S, 'sys', txt);
+}
+
+function startFight(S, scen, foes) {
+  S.o = sceneOpts(S.R, scen);
+  foes.forEach((f, i) => { f.id = i; });
+  S.foes = foes;
+  S.r = 0;
+  S.st = { landed: 0, result: null };
+  S.lb = { on: [], join: [], pending: [], heard: false };
+  S.trav.rogue_used = false;
+  S.f0 = S.acc.fled;
+  S.choiceTarget = null;
+  S.fs = { hp0: S.trav.blood, w0: S.trav.w.slice(), bh0: S.acc.bleed_hp, bs0: S.acc.bleed_t, bleed0: S.trav.bleed > 0 };
+  beginRound(S);
+  settle(S);
+}
+
+function startStage(S) {
+  const scen = S.plan[S.pi], R = S.R;
+  S.stage = scen;
+  S.sumCarry = null; S.sum = null;
+  if (scen === 'S1a') { L(S, 'head', 'The tavern brawl with Mazhir'); startFight(S, scen, [makeMaz(R)]); }
+  else if (scen === 'S2b') { L(S, 'head', 'The cross-passage'); startFight(S, scen, [makeGuard(R, 0)]); }
+  else if (scen === 'S3') { L(S, 'head', 'The guard and the village prisoner'); startFight(S, scen, [makeGuard(R, 0)]); }
+  else if (scen === 'S4') { S.sub = 0; L(S, 'head', 'The lobby, first wave'); startS4Guard(S); }
+  else if (scen === 'S5') {
+    const n = S.acc.runner ? 3 : 2;
+    const gs = []; for (let k = 0; k < n; k++) gs.push(makeGuard(R, k + 1));
+    L(S, 'head', 'The lobby, second wave' + (S.acc.runner ? ' (three guards: the runner from the first wave brought help)' : ''));
+    startFight(S, scen, gs);
+  }
+}
+function startS4Guard(S) {
+  const g = makeGuard(S.R, S.sub + 1);
+  g.distracted = true;
+  L(S, 'sys', 'Guard ' + (S.sub + 1) + ' comes in, distracted and flanked.');
+  startFight(S, 'S4', [g]);
+}
+
+// after a round (or a round start) check whether the fight is over and move the chain on
+function settle(S) {
+  const st = S.st;
+  if (!st.result) { S.phase = 'choose'; S.choiceTarget = null; return; }
+  const res = st.result, scen = S.stage;
+  fightSummary(S);
+  if (scen === 'S4' && res === 'win') {
+    if (S.acc.fled > S.f0) S.acc.runner = 1;
+    if (S.sub < 2) { S.sub++; S.sumCarry = S.sum; startS4Guard(S); return; }
+  }
+  if (res === 'win') {
+    if (S.pi < S.plan.length - 1) {
+      S.phase = 'between';
+      L(S, 'good', S.stage + ' is won.');
+      careVisit(S, S.stage + ' to ' + S.plan[S.pi + 1]);
+      return;
+    }
+    S.phase = 'over'; S.outcome = 'win';
+    L(S, 'good', 'The way is clear: you win.');
+    return;
+  }
+  S.phase = 'over'; S.outcome = res;
+  const msg = { rescued: 'The rescue fires: your companions pull you out. The fight is lost, but you live.', loss: 'You are down. The fight is lost.',
+                broken: 'Six rounds: the brawl is broken up. Nobody wins.', stalled: 'The fight stalls.' }[res];
+  L(S, res === 'rescued' || res === 'broken' ? 'bad' : 'bad', msg);
+}
+function continueChain(S) {
+  if (S.phase !== 'between' || S.offer) return;
+  S.pi++;
+  startStage(S);
+}
+
+function newGame(R, scene, cls, seed, nolog) {
+  const S = { R: clone(R), scene: scene, cls: cls, rng: seed | 0, log: [], acc: newAcc(), plan: PLANS[scene], pi: 0, sub: 0, stage: null,
+              phase: 'choose', outcome: null, nolog: !!nolog, acts: {}, choiceTarget: null, readIds: [], pre: null, f0: 0,
+              offer: false, care: null, careText: '', careLabel: '', sum: null, sumCarry: null, fs: null };
+  S.trav = makeTrav(S.R, cls, scene === 'S1a' || S.plan[0] === 'S2b');
+  startStage(S);
+  return S;
+}
+function play(S, choice) {
+  resolveRound(S, choice);
+  if (S.st.result) settle(S);
+  else { beginRound(S); settle(S); }
+}
+// ==== ENGINE END ====
+
+// ==== UI START ====
+const $ = id => document.getElementById(id);
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+function svgEl(tag, attrs) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+const OPENING = { scene: 'S1a', cls: 'Rogue', seed: 133, rounds: 2 };
+const DIAL_FIELDS = [
+  { k: 'gAtk', label: 'Guard attack (notches)', min: 3, max: 24, note: v => '= ' + dn(v) },
+  { k: 'gDef', label: 'Guard defense', min: 0, max: 24 },
+  { k: 'gHp', label: 'Guard HP', min: 1, max: 24 },
+  { k: 'gT3', label: 'Margin for a disabling blow on a guard (one-blow takedown)', min: 6, max: 30 },
+  { k: 'hpMod', label: 'HP modifier for every class (attribute and race modifiers, stand-in)', min: -4, max: 12, note: v => 'Warrior ' + Math.max(1, RULES.classes.Warrior.hp + v) + ', Rogue ' + Math.max(1, RULES.classes.Rogue.hp + v) + ', Scout ' + Math.max(1, RULES.classes.Scout.hp + v) + ', Devotee ' + Math.max(1, RULES.classes.Devotee.hp + v) },
+  { k: 'breakOff', label: 'Break-off chance p (percent)', min: 0, max: 100 },
+  { k: 'guardDef', label: 'Guard bonus (defense)', min: 0, max: 8 },
+  { k: 'opening', label: 'Opening bonus', min: 0, max: 8 },
+  { k: 'divided', label: 'Divided-defense bonus', min: 0, max: 8 }
+];
+const MIX_LABELS = { even: 'Even (50/50)', agg: 'Aggressive (70/30)', caut: 'Cautious (30/70)' };
+const EDGE_LABEL = { Warrior: 'Bind (automatic)', Rogue: 'Slip', Scout: 'Step (automatic)', Devotee: 'Steadying' };
+
+let state = null;
+let prevBlood = {};
+let prevFight = -1;
+let hintText = '';
+
+function defaultDials() {
+  return { gAtk: RULES.guard.attack, gDef: RULES.guard.defense, gHp: RULES.guard.hp, gT3: RULES.thrGuard3, breakOff: RULES.breakOff, guardDef: RULES.guardDef,
+           opening: RULES.opening, divided: RULES.divided, ward: RULES.ward, mix: RULES.mix, hpMod: RULES.hpMod, bleedOpt: RULES.bleedOpt, travSev: RULES.travSev };
+}
+function rulesFromDials(d) {
+  const R = clone(RULES);
+  R.guard.attack = d.gAtk; R.guard.defense = d.gDef; R.guard.hp = d.gHp; R.thrGuard3 = d.gT3; R.hpMod = d.hpMod; R.bleedOpt = !!d.bleedOpt; R.travSev = !!d.travSev;
+  R.breakOff = d.breakOff; R.guardDef = d.guardDef; R.opening = d.opening; R.divided = d.divided; R.ward = !!d.ward; R.mix = d.mix;
+  return R;
+}
+function newSeed() { return Math.floor(Math.random() * 2147483000) + 1; }
+
+function newFight() {
+  state.fight += 1;
+  state.used = clone(state.dials);
+  state.S = newGame(rulesFromDials(state.dials), state.scene, state.cls, newSeed(), false);
+  state.sel = { callout: null };
+  hintText = '';
+  render();
+}
+
+// ---- tokens (small drawings, no emoji)
+function token(kind) {
+  const s = svgEl('svg', { viewBox: '0 0 64 64', width: '64', height: '64', 'aria-hidden': 'true', focusable: 'false' });
+  s.appendChild(svgEl('circle', { cx: 32, cy: 32, r: 30, class: 'tk-ring' }));
+  if (kind === 'trav') {
+    s.appendChild(svgEl('path', { d: 'M32 9 C19 9 13 21 15 34 C17 46 23 54 32 56 C41 54 47 46 49 34 C51 21 45 9 32 9Z', class: 'tk-body' }));
+    s.appendChild(svgEl('path', { d: 'M32 20 C25 20 23 30 25 37 C27 43 37 43 39 37 C41 30 39 20 32 20Z', class: 'tk-face' }));
+    s.appendChild(svgEl('path', { d: 'M27 31 L30 31 M34 31 L37 31', class: 'tk-line' }));
+  } else if (kind === 'maz') {
+    s.appendChild(svgEl('circle', { cx: 32, cy: 33, r: 19, class: 'tk-body' }));
+    s.appendChild(svgEl('path', { d: 'M18 28 L28 31 M46 28 L36 31 M24 43 C29 47 35 47 40 43', class: 'tk-line' }));
+    s.appendChild(svgEl('path', { d: 'M40 20 L46 33', class: 'tk-scar' }));
+  } else {
+    s.appendChild(svgEl('path', { d: 'M14 36 C14 19 22 10 32 10 C42 10 50 19 50 36 L50 41 L14 41Z', class: 'tk-body' }));
+    s.appendChild(svgEl('path', { d: 'M32 11 L32 45', class: 'tk-line' }));
+    s.appendChild(svgEl('path', { d: 'M20 31 L29 31 M35 31 L44 31', class: 'tk-line' }));
+    s.appendChild(svgEl('path', { d: 'M20 41 L44 41 L40 55 L24 55Z', class: 'tk-face' }));
+  }
+  return s;
+}
+
+function chip(text, cls) { return h('span', 'chip ' + (cls || ''), text); }
+
+// wounds by rank, and bleeding (HP a round over the bleeding places, bound), on any fighter's card
+function woundChips(S, f, chips, cls) {
+  const one = ['Light wound', 'Heavy wound', 'Severe trauma'], many = ['Light wounds', 'Heavy wounds', 'Severe traumas'];
+  f.w.forEach((n, i) => { if (n) chips.appendChild(chip(n > 1 ? many[i] + ' x' + n : one[i], cls)); });
+  if (f.bleed) chips.appendChild(chip('Bleeding: ' + bleedRate(S.R, f) + ' HP a round', 'bad'));
+  else if (f.bound) chips.appendChild(chip('Bound: bleeding stopped', 'good'));
+}
+
+// the body figure (D-169): seven places shaded by their worst wound, a drop where one bleeds (hollow verdigris once bound)
+const PLACE_LABEL = { chest: 'Chest', abdomen: 'Abdomen', 'weapon arm': 'Weapon arm', 'shield arm': 'Shield arm', legs: 'Legs', head: 'Head', neck: 'Neck' };
+const PLACE_SHAPE = {
+  head: { tag: 'circle', a: { cx: 30, cy: 11, r: 9 }, drop: [40, 6] },
+  neck: { tag: 'rect', a: { x: 26, y: 21, width: 8, height: 7, rx: 2 }, drop: [36, 25] },
+  chest: { tag: 'path', a: { d: 'M17 29 H43 L41 52 H19 Z' }, drop: [30, 40] },
+  abdomen: { tag: 'path', a: { d: 'M19 53 H41 L39 70 H21 Z' }, drop: [30, 61] },
+  'weapon arm': { tag: 'rect', a: { x: 4, y: 30, width: 11, height: 42, rx: 5 }, drop: [9.5, 51] },
+  'shield arm': { tag: 'rect', a: { x: 45, y: 30, width: 11, height: 42, rx: 5 }, drop: [50.5, 51] },
+  legs: { tag: 'path', a: { d: 'M21 71 H39 L38 117 H31 L30 88 L29 117 H22 Z' }, drop: [25, 98] }
+};
+const DROP_PATH = 'M0 -5 C3 -1.5 4.5 1 4.5 2.5 A4.5 4.5 0 0 1 -4.5 2.5 C-4.5 1 -3 -1.5 0 -5Z';
+function placeText(f, p) {
+  const parts = [['unhurt', 'light wound', 'heavy wound', 'severe trauma'][f.wd[p]]];
+  if (f.bl[p]) parts.push(BLEED_NAME[f.bl[p]] + ' bleeding');
+  else if (f.bnd[p]) parts.push('bleeding bound');
+  return PLACE_LABEL[p] + ': ' + parts.join(', ');
+}
+function bodyFigure(S, f, px, who) {
+  const w = Math.round(px / 2);
+  const svg = svgEl('svg', { viewBox: '0 0 60 120', width: String(w), height: String(px), class: 'bf', role: 'group', 'aria-label': who + ': wounds by place' });
+  S.R.places.forEach(p => {
+    const sh = PLACE_SHAPE[p];
+    const g = svgEl('g', { role: 'img', 'aria-label': placeText(f, p) });
+    const t = svgEl('title', {});
+    t.textContent = placeText(f, p);
+    g.appendChild(t);
+    g.appendChild(svgEl(sh.tag, Object.assign({ class: 'bf-p bf-' + f.wd[p] }, sh.a)));
+    if (f.bl[p] || f.bnd[p]) {
+      const k = f.bl[p] === 2 ? 1.5 : 1;
+      g.appendChild(svgEl('path', { d: DROP_PATH, class: 'bf-drop' + (f.bl[p] ? '' : ' bound'), transform: 'translate(' + sh.drop[0] + ' ' + sh.drop[1] + ') scale(' + k + ')' }));
+    }
+    svg.appendChild(g);
+  });
+  return svg;
+}
+
+function hpBar(cur, max, cls, label) {
+  const wrap = h('div', 'hp');
+  const track = h('div', 'hp-track ' + (cls || ''));
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', String(max));
+  track.setAttribute('aria-valuenow', String(cur));
+  track.setAttribute('aria-label', label);
+  const fill = h('div', 'hp-fill');
+  fill.style.width = (max ? 100 * cur / max : 0) + '%';
+  track.appendChild(fill);
+  track.appendChild(h('div', 'hp-half'));
+  wrap.appendChild(track);
+  wrap.appendChild(h('div', 'hp-num', 'HP ' + cur + ' of ' + max));
+  return wrap;
+}
+
+function facingId(S) {
+  const sel = S.choiceTarget;
+  const f = (sel !== null && sel !== undefined) ? foeById(S, sel) : null;
+  if (f && !f.out) return f.id;
+  const d = targetDefault(S);
+  return d ? d.id : null;
+}
+
+function travCard(S) {
+  const t = S.trav, o = S.o || {};
+  const card = h('div', 'card trav');
+  const top = h('div', 'cardtop');
+  const tk = h('div', 'tk');
+  tk.appendChild(token('trav'));
+  if (prevBlood.T !== undefined && t.blood < prevBlood.T) tk.classList.add('shake');
+  top.appendChild(tk);
+  const nm = h('div', 'cardname');
+  nm.appendChild(h('div', 'name', 'You'));
+  nm.appendChild(h('div', 'role', 'the ' + S.cls + (t.swordDown ? ', sword on the floor' : t.bare ? ', bare hands' : ', with the sword')));
+  top.appendChild(nm);
+  card.appendChild(top);
+  const vit = h('div', 'vitals');
+  const vcol = h('div', 'vcol');
+  vcol.appendChild(hpBar(t.blood, t.maxb, 'you', 'Your HP'));
+  vcol.appendChild(h('div', 'rescue', 'Rescue fires below ' + Math.ceil(t.maxb / 2) + ' HP'));
+  vcol.appendChild(h('div', 'rescue', 'Figure: weapon arm on the left, shield arm on the right.'));
+  vit.appendChild(vcol);
+  vit.appendChild(bodyFigure(S, t, 120, 'Your body'));
+  card.appendChild(vit);
+  const chips = h('div', 'chips');
+  if (t.shock) chips.appendChild(chip('Shock, -' + t.shock + ' next attack', 'bad'));
+  if (t.heavy) chips.appendChild(chip('Wound -' + t.heavy + 'D', 'bad'));
+  woundChips(S, t, chips, 'bad');
+  if (t.opening) chips.appendChild(chip('Opening +' + S.R.opening, 'gold'));
+  if (t.slip_bonus) chips.appendChild(chip('Slip: next strike +' + S.R.slipHit, 'gold'));
+  if (t.prone) chips.appendChild(chip('Prone: defense -2, next action getting up', 'bad'));
+  if (t.swordDown) chips.appendChild(chip('Sword on the floor: next action picks it up', 'bad'));
+  if (t.scramble) chips.appendChild(chip('Scrambling for the sword (counts as Guarding)', 'good'));
+  else if (S.phase === 'choose' && t.action === 'G' && t.guarded !== null && foeById(S, t.guarded)) chips.appendChild(chip('Guarding ' + foeById(S, t.guarded).name, 'good'));
+  else if (S.phase === 'choose' && t.action === 'P') chips.appendChild(chip('Pressing: defense ' + sgn(S.R.pressDef), 'bad'));
+  if (t.def_extra) chips.appendChild(chip('Steadied Guard +' + t.def_extra, 'good'));
+  if (t.steady_guard) chips.appendChild(chip('Next Guard +' + S.R.steadyGuard, 'good'));
+  if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
+  if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
+  if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
+  if (S.cls === 'Devotee') {
+    chips.appendChild(chip(t.steady_used ? 'Steadying spent' : 'Steadying ready', t.steady_used ? '' : 'good'));
+    if (o.draught) chips.appendChild(chip(t.draught_used ? 'Draught spent' : 'Draught ready', t.draught_used ? '' : 'good'));
+  }
+  card.appendChild(chips);
+  return card;
+}
+
+function foeCard(S, f, facing) {
+  const o = S.o, lb = S.lb, pre = S.pre;
+  const card = h('div', 'card foe');
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
+  card.setAttribute('aria-pressed', facing === f.id ? 'true' : 'false');
+  card.setAttribute('aria-label', f.name + ', HP ' + f.blood + ' of ' + f.maxb + (facing === f.id ? ', you are facing him' : ', click to face him'));
+  if (f.out) card.classList.add('out');
+  if (facing === f.id && !f.out) card.classList.add('facing');
+  const top = h('div', 'cardtop');
+  const tk = h('div', 'tk');
+  tk.appendChild(token(f.maz ? 'maz' : 'guard'));
+  if (prevBlood[f.id] !== undefined && f.blood < prevBlood[f.id]) tk.classList.add('shake');
+  top.appendChild(tk);
+  const nm = h('div', 'cardname');
+  nm.appendChild(h('div', 'name', f.name));
+  nm.appendChild(h('div', 'role', f.maz ? 'bare-handed brawler' : 'guard, armor ' + f.armor));
+  top.appendChild(nm);
+  card.appendChild(top);
+  const fvit = h('div', 'vitals');
+  const fcol = h('div', 'vcol');
+  fcol.appendChild(hpBar(f.blood, f.maxb, 'foe', f.name + ' HP'));
+  fvit.appendChild(fcol);
+  fvit.appendChild(bodyFigure(S, f, 64, f.name + "'s body"));
+  card.appendChild(fvit);
+  const chips = h('div', 'chips');
+  if (f.fled) chips.appendChild(chip('Got away', 'bad'));
+  else if (f.out) chips.appendChild(chip('Out', 'good'));
+  else {
+    if (facing === f.id) chips.appendChild(chip('Facing', 'good'));
+    if (o.lobby) chips.appendChild(lb.on.includes(f.id) ? chip('On you', 'bad') : chip('Engaged with ' + rescuerOf(S, f)));
+    if (f.distracted) chips.appendChild(chip('Distracted, flanked', 'gold'));
+    if (f.sleep_until >= S.r) chips.appendChild(chip('Senseless', 'gold'));
+    if (f.callout) chips.appendChild(chip('Called out', 'gold'));
+    if (f.bound_round >= S.r) chips.appendChild(chip('Bound ' + sgn(S.R.bindAtk), 'gold'));
+    if (f.slip_pen) chips.appendChild(chip('Slipped: next attack ' + sgn(S.R.slipFoeAtk), 'gold'));
+    if (f.shock) chips.appendChild(chip('Shock -' + f.shock, 'good'));
+    if (f.heavy) chips.appendChild(chip('Wound -' + f.heavy + 'D', 'good'));
+    woundChips(S, f, chips, 'good');
+    if (f.leaving) chips.appendChild(chip('Leaving next round', 'bad'));
+    if (S.phase === 'choose' && pre) {
+      const rd = pre.read.find(x => x.id === f.id);
+      if (rd) chips.appendChild(chip('Read: ' + INTENT_NAME[rd.intent], rd.intent === 'B' ? 'bad' : ''));
+      if (pre.tell && pre.tell.includes(f.id)) chips.appendChild(chip('Looking your way', 'bad'));
+    }
+  }
+  card.appendChild(chips);
+  const pick = () => {
+    if (f.out || S.phase !== 'choose') return;
+    S.choiceTarget = f.id;
+    render();
+  };
+  card.addEventListener('click', pick);
+  card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+  return card;
+}
+
+function bannerFill(S, b) {
+  clearNode(b);
+  const R = S.R;
+  const head = h('div', 'bhead');
+  head.appendChild(h('div', 'bscene', state.scene === 'S6' ? 'The whole escape: ' + (S.stage || '') : SCENES[state.scene]));
+  head.appendChild(h('div', 'bround', S.phase === 'over' ? 'Fight over' : S.phase === 'between' ? 'Between scenes' : 'Round ' + S.r + (S.o && S.o.tavern ? ' of ' + S.o.max_rounds : '')));
+  b.appendChild(head);
+  if (S.phase === 'over') {
+    const good = S.outcome === 'win';
+    const msg = { win: 'You win. The way is clear.', rescued: 'The rescue fires. You are pulled out below half HP.', loss: 'You are down.',
+                  broken: 'Six rounds: the brawl is broken up.', stalled: 'The fight stalls.' }[S.outcome] || 'The fight is over.';
+    b.appendChild(h('div', 'readline ' + (good ? 'good' : 'bad'), msg));
+    if (S.sum) b.appendChild(h('div', 'readsub', S.sum));
+    b.appendChild(h('div', 'readsub', 'Start a New fight to try again, or change the scene, class or dials.'));
+    return;
+  }
+  if (S.phase === 'between') {
+    const t = S.trav;
+    const rl = {
+      offer: 'Scene won. Esheva offers to tend you.',
+      obliged: 'Scene won. ' + S.careText,
+      accepted: 'Scene won. ' + S.careText,
+      declined: 'Scene won. ' + S.careText
+    }[S.care] || 'Scene won.';
+    b.appendChild(h('div', 'readline good', rl));
+    if (S.sum) b.appendChild(h('div', 'readsub', S.sum));
+    if (S.offer) {
+      b.appendChild(h('div', 'readsub', 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP and are not bleeding. If you accept, each wound is lowered a rank' + (t.blood < careFloor(S.R, t) ? ' and you rise to at least ' + careFloor(S.R, t) + ' HP' : '') + '.'));
+      const row = h('div', 'rowline');
+      const yes = h('button', 'btn primary', 'Accept');
+      yes.type = 'button'; yes.id = 'offerYes';
+      yes.addEventListener('click', () => { answerOffer(S, true); render(); });
+      const no = h('button', 'btn', 'Decline');
+      no.type = 'button'; no.id = 'offerNo';
+      no.addEventListener('click', () => { answerOffer(S, false); render(); });
+      row.appendChild(yes); row.appendChild(no);
+      b.appendChild(row);
+      b.appendChild(h('div', 'readsub', 'Continue waits for your answer. The class edges, ward and Callout start fresh either way.'));
+    } else b.appendChild(h('div', 'readsub', 'The class edges, ward and Callout start fresh. Continue to ' + S.plan[S.pi + 1] + '.'));
+    return;
+  }
+  const pre = S.pre;
+  if (!pre) return;
+  const tgt = targetDefault(S);
+  if (S.sumCarry && S.r === 1) b.appendChild(h('div', 'readsub', S.sumCarry));
+  const rd = pre.read.find(x => tgt && x.id === tgt.id);
+  const rl = h('div', 'readline');
+  if (rd) {
+    rl.appendChild(h('span', 'readlbl', 'Read: '));
+    rl.appendChild(document.createTextNode(foeById(S, rd.id).name + ', ' + INTENT_TEXT[rd.intent] + '.'));
+    if (rd.intent === 'B') rl.classList.add('bad');
+  } else rl.textContent = tgt ? 'You cannot read ' + tgt.name + ' this round.' : '';
+  b.appendChild(rl);
+  pre.read.filter(x => !tgt || x.id !== tgt.id).forEach(x => {
+    const g = foeById(S, x.id);
+    b.appendChild(h('div', 'shout', 'A rescuer shouts: "' + g.name + ', ' + INTENT_TEXT[x.intent] + '!"'));
+  });
+  if (pre.tell && pre.tell.length) {
+    pre.tell.forEach(id => {
+      const g = foeById(S, id);
+      b.appendChild(h('div', 'tell', 'The one on ' + rescuerOf(S, g) + ' is looking your way: ' + g.name + ' may break off and join the attack next round.'));
+    });
+  }
+  if (pre.turned !== null && pre.turned !== undefined) b.appendChild(h('div', 'readsub', foeById(S, pre.turned).name + ' has turned on you.'));
+  if (S.o.pickup && S.r === 1) b.appendChild(h('div', 'readsub', 'The sword lies a step away. This round you scramble for it and count as Guarding.'));
+  const ord = h('div', 'order');
+  ord.appendChild(h('span', 'orderlbl', 'Initiative: '));
+  pre.order.forEach((x, i) => {
+    const row = pre.init.find(q => q.id === x);
+    const c = h('span', 'ord' + (x === 'T' ? ' me' : ''), (i + 1) + '. ' + (x === 'T' ? 'You' : row.name) + ' ' + row.tot);
+    c.title = row.name + ': die ' + row.v + ' + ' + row.init;
+    ord.appendChild(c);
+  });
+  b.appendChild(ord);
+  if (pre.scoutFirst) b.appendChild(h('div', 'readsub', "The Scout's step: you strike first against a Breaking guard."));
+}
+
+function stepLabel(S) {
+  return S.stage || '';
+}
+
+// ---- actions
+function actionDefs(S) {
+  const R = S.R, t = S.trav, o = S.o;
+  const tg = foeById(S, facingId(S));
+  const tn = tg ? tg.name : 'the guard';
+  const list = [];
+  list.push({ key: 'S', label: 'Strike', sub: 'a plain attack on ' + tn });
+  list.push({ key: 'P', label: 'Press', sub: '+' + R.pressAtk + ' to hit, defense ' + sgn(R.pressDef) });
+  let gname = tn;
+  if (o.lobby) {
+    const ons = S.lb.on.map(id => foeById(S, id)).filter(f => f && !f.out);
+    if (ons.length && !(tg && S.lb.on.includes(tg.id))) gname = highest(ons).name + ' (the guard on you)';
+  }
+  list.push({ key: 'G', label: 'Guard', sub: '+' + R.guardDef + ' defense against ' + gname + ' only; attack ' + sgn(R.guardAtk) });
+  list.push({ key: 'N', label: 'Bind the wound', sub: 'no attack; stops the worst bleeding place (heavy bleeding needs two Binds)' });
+  if (o.can_break) list.push({ key: 'B', label: 'Block', sub: 'give up your attack to hold a Breaking guard' });
+  list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? 'clear shock and wounds; next Guard +' + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
+  if (o.pickup || t.swordDown || t.prone) list.push({ key: 'W', label: t.prone ? 'Get up' : 'Take the sword', sub: t.prone ? 'no attack; you are prone, defense -2 until you are up' : 'no attack this round; you count as Guarding' });
+  if (o.lobby) list.push({ key: 'Q', label: 'Strike an engaged guard', sub: 'flanked: +' + R.flank + ' to hit' });
+  if (S.cls === 'Devotee' && o.draught) list.push({ key: 'D', label: 'Sleeping draught', sub: 'a guard sleeps 1D' + R.draughtDie + ' rounds; instead of attacking' });
+  return list;
+}
+
+function buildChoice(S, key) {
+  const sel = S.choiceTarget === undefined ? null : S.choiceTarget;
+  const c = { target: sel, callout: state.sel.callout };
+  if (key === 'S' || key === 'P') c.act = key;
+  else if (key === 'G') { c.act = 'G'; c.guardTarget = sel; }
+  else if (key === 'B') c.act = 'B';
+  else if (key === 'N') c.act = 'N';
+  else if (key === 'E') c.act = edgeReady(S) || 'S';
+  else if (key === 'W') c.act = 'W';
+  else if (key === 'Q') c.act = 'Q';
+  else if (key === 'D') { c.act = 'S'; c.draught = true; }
+  return c;
+}
+
+function takeAction(key) {
+  const S = state.S;
+  if (S.phase !== 'choose') return;
+  const av = availableActions(S);
+  if (!av[key] || !av[key].ok) { hintText = av[key] ? av[key].why : ''; renderHint(); return; }
+  const c = buildChoice(S, key);
+  play(S, c);
+  state.sel.callout = null;
+  hintText = '';
+  render();
+}
+function autoPlayOne() {
+  const S = state.S;
+  if (S.phase !== 'choose') return;
+  play(S, { deferred: true, callout: autoCalloutPick(S, true), autoDraught: true });
+  state.sel.callout = null;
+  hintText = '';
+  render();
+}
+function goOn() {
+  if (state.S.phase !== 'between' || state.S.offer) return;
+  continueChain(state.S);
+  render();
+}
+
+function renderHint() {
+  const e = $('hint');
+  e.textContent = hintText || 'Choose an action. Hover or focus a greyed button to see why it is not available.';
+}
+
+function renderActions() {
+  const S = state.S;
+  const box = $('actions');
+  const hadFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  clearNode(box);
+  const over = S.phase !== 'choose';
+  const av = over ? {} : availableActions(S);
+  const defs = actionDefs(S);
+  defs.forEach(def => {
+    const b = h('button', 'act');
+    b.type = 'button';
+    b.dataset.key = def.key;
+    b.appendChild(h('span', 'alabel', def.label));
+    b.appendChild(h('span', 'asub', def.sub));
+    let ok = !over && av[def.key] && av[def.key].ok;
+    let why = over ? (S.phase === 'between' ? (S.offer ? 'Answer Esheva first, then Continue.' : 'Continue to the next scene first.') : 'The fight is over. Start a New fight.') : (av[def.key] ? av[def.key].why : '');
+    if (!ok) { b.setAttribute('aria-disabled', 'true'); b.title = why; b.classList.add('off'); }
+    b.addEventListener('click', () => {
+      if (!ok) { hintText = def.label + ': ' + why; renderHint(); return; }
+      takeAction(def.key);
+    });
+    const say = () => { hintText = ok ? def.label + ': ' + def.sub + '.' : def.label + ' is not available: ' + why; renderHint(); };
+    b.addEventListener('mouseenter', say);
+    b.addEventListener('focus', say);
+    box.appendChild(b);
+  });
+  // callout
+  const cb = $('callout');
+  clearNode(cb);
+  if (S.o && S.o.rescuer) {
+    cb.hidden = false;
+    cb.appendChild(h('span', 'cllbl', 'Callout, free with your action (once a scene): '));
+    if (over) cb.appendChild(h('span', 'clnote', 'not now'));
+    else {
+      const co = calloutOptions(S);
+      if (!co.opts.length) cb.appendChild(h('span', 'clnote', co.reason));
+      co.opts.forEach(op => {
+        const g = foeById(S, op.id);
+        const b = h('button', 'chipbtn');
+        b.type = 'button';
+        b.textContent = g.name + ': ' + op.why;
+        b.setAttribute('aria-pressed', state.sel.callout === op.id ? 'true' : 'false');
+        b.addEventListener('click', () => { state.sel.callout = state.sel.callout === op.id ? null : op.id; renderActions(); });
+        cb.appendChild(b);
+      });
+    }
+  } else cb.hidden = true;
+  // facing chips
+  const fc = $('facing');
+  clearNode(fc);
+  const live = over ? [] : activeFoes(S);
+  if (live.length >= 2) {
+    fc.hidden = false;
+    fc.appendChild(h('span', 'cllbl', 'Facing (for Strike, Press, Guard and your edge): '));
+    const fid = facingId(S);
+    live.forEach(f => {
+      const b = h('button', 'chipbtn');
+      b.type = 'button';
+      b.textContent = f.name;
+      b.setAttribute('aria-pressed', fid === f.id ? 'true' : 'false');
+      b.addEventListener('click', () => { S.choiceTarget = f.id; render(); });
+      fc.appendChild(b);
+    });
+  } else fc.hidden = true;
+  $('autoBtn').setAttribute('aria-disabled', S.phase === 'choose' ? 'false' : 'true');
+  $('autoBtn').classList.toggle('off', S.phase !== 'choose');
+  $('goBtn').hidden = S.phase !== 'between';
+  if (S.phase === 'between') {
+    $('goBtn').textContent = 'Continue to ' + S.plan[S.pi + 1];
+    $('goBtn').setAttribute('aria-disabled', S.offer ? 'true' : 'false');
+    $('goBtn').classList.toggle('off', !!S.offer);
+    $('goBtn').title = S.offer ? 'Answer Esheva first: Accept or Decline.' : '';
+  }
+  renderHint();
+  if (hadFocus) {
+    const nb = box.querySelector('[data-key="' + hadFocus + '"]');
+    if (nb) nb.focus({ preventScroll: true });
+  }
+}
+
+// ---- stage
+function renderStage() {
+  const S = state.S;
+  if (prevFight !== state.fight) { prevBlood = {}; prevFight = state.fight; }
+  const st = $('stage');
+  const tc = travCard(S);
+  const foesBox = h('div', 'foes');
+  const fid = S.phase === 'choose' ? facingId(S) : null;
+  S.foes.forEach(f => foesBox.appendChild(foeCard(S, f, fid)));
+  const tcol = $('travCol'), bcol = $('banner'), fcol = $('foesCol');
+  clearNode(tcol); tcol.appendChild(tc);
+  bannerFill(S, bcol);
+  clearNode(fcol); fcol.appendChild(foesBox);
+  prevBlood = { T: S.trav.blood };
+  S.foes.forEach(f => { prevBlood[f.id] = f.blood; });
+}
+
+// ---- log
+function renderLog() {
+  const S = state.S;
+  const ol = $('log');
+  clearNode(ol);
+  S.log.forEach(e => {
+    if (e.k === 'hid' && !state.showDice) return;
+    const li = h('li', 'e e-' + e.k);
+    li.appendChild(h('span', 'et', e.t));
+    if (e.d && state.showDice) li.appendChild(h('span', 'ed', e.d));
+    ol.appendChild(li);
+  });
+  const box = $('logbox');
+  box.scrollTop = box.scrollHeight;
+}
+
+function logMarkdown() {
+  const S = state.S;
+  const lines = [];
+  lines.push('# Prologue combat playtest: ' + SCENES[state.scene] + ', ' + state.cls);
+  lines.push('');
+  const d = state.used || state.dials;
+  lines.push('Dials: guard attack ' + d.gAtk + ' (' + dn(d.gAtk) + '), guard defense ' + d.gDef + ', guard HP ' + d.gHp + ', disabling margin on guards ' + d.gT3 + ', break-off p ' + d.breakOff + '%, Guard bonus +' + d.guardDef +
+    ', opening +' + d.opening + ', divided-defense +' + d.divided + ', ward ' + (d.ward ? 'on' : 'off') + ', HP modifier ' + sgn(d.hpMod) + ', blade-bleed ' + (d.bleedOpt ? 'on' : 'off') + ', severe trauma for the traveler ' + (d.travSev ? 'on' : 'off') + ', intent mix ' + MIX_LABELS[d.mix] + '. All numbers are test stand-ins from simulation v14.');
+  lines.push('');
+  S.log.forEach(e => {
+    if (e.k === 'hid' && !state.showDice) return;
+    if (e.k === 'head') { lines.push(''); lines.push('## ' + e.t); lines.push(''); }
+    else if (e.k === 'round') { lines.push(''); lines.push('### ' + e.t); lines.push(''); }
+    else {
+      lines.push('- ' + e.t);
+      if (e.d && state.showDice) lines.push('  - dice: ' + e.d);
+    }
+  });
+  lines.push('');
+  lines.push('Result: ' + (S.phase === 'over' ? S.outcome : 'in progress') + '. Your HP ' + S.trav.blood + ' of ' + S.trav.maxb + '.');
+  return lines.join('\n');
+}
+
+function copyLog() {
+  const text = logMarkdown();
+  const msg = $('copymsg'), ta = $('copyfallback');
+  const fallback = () => {
+    ta.hidden = false;
+    ta.value = text;
+    ta.focus();
+    ta.select();
+    msg.textContent = 'Copying was blocked here. The log is selected in the box below: press Ctrl+C (Cmd+C on a Mac).';
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => { ta.hidden = true; msg.textContent = 'Log copied as Markdown.'; }, fallback);
+    } else fallback();
+  } catch (err) { fallback(); }
+}
+
+// ---- status and dials
+function renderStatus() {
+  const S = state.S, dl = $('statusList');
+  clearNode(dl);
+  const add = (k, v) => { dl.appendChild(h('dt', '', k)); dl.appendChild(h('dd', '', v)); };
+  add('Scene', SCENES[state.scene]);
+  if (state.scene === 'S6') add('Now in', stepLabel(S) + (S.stage === 'S4' ? ', guard ' + (S.sub + 1) + ' of 3' : ''));
+  add('Round', S.phase === 'over' ? S.acc.rounds + ' played in all' : String(S.r));
+  add('Your HP', S.trav.blood + ' of ' + S.trav.maxb + ' (HP lost to blows and bleeding: ' + S.acc.dmg_taken + ')');
+  add('Blows landed', 'by you ' + S.acc.tland + ' of ' + S.acc.tatk + '; on you ' + S.acc.gland + ' of ' + S.acc.gatk + (S.acc.ward ? ' (the ward turned one aside)' : ''));
+  if (S.o && S.o.lobby || S.acc.reinf || S.acc.hurt) {
+    add('Clock, round ' + S.R.hurtRound, S.acc.hurt ? 'a companion is hurt' : (S.stage === 'S5' && S.r > S.R.hurtRound ? 'not triggered' : 'not yet'));
+    add('Clock, round ' + S.R.reinforceRound, S.acc.reinf ? 'a reinforcement guard joined' : (S.stage === 'S5' && S.r > S.R.reinforceRound ? 'not triggered' : 'not yet'));
+    add('Break-offs', String(S.acc.brk_off));
+  }
+  if (S.acc.runner) add('Runner', 'a guard got away in the first wave: the second wave has three guards');
+  if (S.acc.seized) add('Prisoner', 'the guard reached the village prisoner');
+  if (S.phase === 'over') add('Result', S.outcome);
+}
+
+function renderDials() {
+  const form = $('dialForm');
+  clearNode(form);
+  DIAL_FIELDS.forEach(f => {
+    const row = h('div', 'drow');
+    const lab = h('label', '', f.label);
+    lab.setAttribute('for', 'dial-' + f.k);
+    const inp = h('input');
+    inp.type = 'number'; inp.id = 'dial-' + f.k; inp.min = f.min; inp.max = f.max; inp.step = 1; inp.inputMode = 'numeric';
+    inp.value = state.dials[f.k];
+    const note = h('span', 'dnote', f.note ? f.note(state.dials[f.k]) : '');
+    inp.addEventListener('input', () => {
+      let v = parseInt(inp.value, 10);
+      if (isNaN(v)) return;
+      v = Math.max(f.min, Math.min(f.max, v));
+      state.dials[f.k] = v;
+      if (f.note) note.textContent = f.note(v);
+      dialsFlag();
+    });
+    row.appendChild(lab); row.appendChild(inp); row.appendChild(note);
+    form.appendChild(row);
+  });
+  const wrow = h('div', 'drow inline');
+  const wl = h('label', '', 'Ward on (first blow that lands on you is turned aside, S4 and S5)');
+  wl.setAttribute('for', 'dial-ward');
+  const wi = h('input'); wi.type = 'checkbox'; wi.id = 'dial-ward'; wi.checked = !!state.dials.ward;
+  wi.addEventListener('change', () => { state.dials.ward = wi.checked; dialsFlag(); });
+  wrow.appendChild(wl); wrow.appendChild(wi);
+  form.appendChild(wrow);
+  const brow = h('div', 'drow inline');
+  const bl = h('label', '', 'Light blows from blades bleed (1 in 3)');
+  bl.setAttribute('for', 'dial-bleedOpt');
+  const bi = h('input'); bi.type = 'checkbox'; bi.id = 'dial-bleedOpt'; bi.checked = !!state.dials.bleedOpt;
+  bi.addEventListener('change', () => { state.dials.bleedOpt = bi.checked; dialsFlag(); });
+  brow.appendChild(bl); brow.appendChild(bi);
+  brow.appendChild(h('span', 'dnote full', 'on by default since v12'));
+  form.appendChild(brow);
+  const srow = h('div', 'drow inline');
+  const sl = h('label', '', 'Severe trauma for the traveler (a further wound to a heavy-wounded place)');
+  sl.setAttribute('for', 'dial-travSev');
+  const si = h('input'); si.type = 'checkbox'; si.id = 'dial-travSev'; si.checked = !!state.dials.travSev;
+  si.addEventListener('change', () => { state.dials.travSev = si.checked; dialsFlag(); });
+  srow.appendChild(sl); srow.appendChild(si);
+  srow.appendChild(h('span', 'dnote full', 'off by ruling: no severed limbs for the traveler in the prologue (D-171)'));
+  form.appendChild(srow);
+  const mrow = h('div', 'drow');
+  const ml = h('label', '', 'Intent mix (All in / Wary)');
+  ml.setAttribute('for', 'dial-mix');
+  const ms = h('select'); ms.id = 'dial-mix';
+  Object.keys(MIX_LABELS).forEach(k => { const op = h('option', '', MIX_LABELS[k]); op.value = k; if (state.dials.mix === k) op.selected = true; ms.appendChild(op); });
+  ms.addEventListener('change', () => { state.dials.mix = ms.value; dialsFlag(); });
+  mrow.appendChild(ml); mrow.appendChild(ms);
+  form.appendChild(mrow);
+  dialsFlag();
+}
+function dialsFlag() {
+  const changed = JSON.stringify(state.dials) !== JSON.stringify(state.used || state.dials);
+  $('dialflag').textContent = changed ? 'Dials changed: press New fight to use them.' : 'Dials apply from the next new fight.';
+}
+
+function render() {
+  const S = state.S;
+  $('scenePick').value = state.scene;
+  $('clsPick').value = state.cls;
+  $('diceToggle').checked = !!state.showDice;
+  renderStage();
+  renderActions();
+  renderLog();
+  renderStatus();
+  dialsFlag();
+}
+
+// ---- boot
+let built = false;
+function buildPickers() {
+  if (built) return;
+  built = true;
+  const sp = $('scenePick'), cp = $('clsPick');
+  Object.keys(SCENES).forEach(k => { const o = h('option', '', SCENES[k]); o.value = k; sp.appendChild(o); });
+  CLASSES.forEach(c => { const o = h('option', '', c); o.value = c; cp.appendChild(o); });
+  sp.addEventListener('change', () => { state.scene = sp.value; newFight(); });
+  cp.addEventListener('change', () => { state.cls = cp.value; newFight(); });
+  $('diceToggle').addEventListener('change', () => { state.showDice = $('diceToggle').checked; renderLog(); });
+  $('copyBtn').addEventListener('click', copyLog);
+  $('newBtn').addEventListener('click', newFight);
+  $('newBtn2').addEventListener('click', newFight);
+  $('resetBtn').addEventListener('click', () => { state.dials = defaultDials(); renderDials(); });
+  $('autoBtn').addEventListener('click', autoPlayOne);
+  $('goBtn').addEventListener('click', goOn);
+}
+
+function openingFight() {
+  const S = newGame(rulesFromDials(defaultDials()), OPENING.scene, OPENING.cls, OPENING.seed, false);
+  for (let i = 0; i < OPENING.rounds && S.phase === 'choose'; i++) play(S, { deferred: true, callout: autoCalloutPick(S, true), autoDraught: true });
+  return S;
+}
+
+function start(data) {
+  buildPickers();
+  if (data && data.S && data.S.trav && data.S.trav.wd && data.dials && data.scene) {
+    state = data;
+    state.dials = Object.assign(defaultDials(), state.dials);
+    if (!state.sel) state.sel = { callout: null };
+    if (!state.used) state.used = clone(state.dials);
+  } else {
+    state = { scene: OPENING.scene, cls: OPENING.cls, showDice: false, dials: defaultDials(), used: defaultDials(), fight: 1, sel: { callout: null }, S: openingFight() };
+  }
+  renderDials();
+  if (window.matchMedia && window.matchMedia('(min-width: 720px)').matches) $('dials').open = true;
+  render();
+}
+// ==== UI END ====
+
+window.claude?.hot?.snapshot(()=>state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
