@@ -290,7 +290,7 @@ const RULES = {
   // the lobby, second wave (S5), D-162
   breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
   breakFrom: 4, turnRound: 3, breakRound: 5,   // scripted (D-183): at round 5 one guard still on a companion breaks off and joins the attack on you
-  esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, prayer: 2 },   // D-183 stand-ins: spirit 4 + 2 a level; +1 in each lull; healing spell 1, the revive's stronger prayer 2
+  esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, soul: 7, soulWhole: 2, soulHp: 1 },   // D-183/D-185 stand-ins: spirit 4 + 2 a level, +1 in each lull; a level 1 healing spell costs 1 spirit (level n costs n); the revive is paid in soul: 2 for full HP and no wounds, 1 for full HP only; soul 7 (6 to 7 at level 5)
         // round 3: if no guard is on him, the guard with the LEAST HP turns
   // clocks
   hurtRound: 4, reinforceRound: 7,  // S5: companion hurt at the end of round 4 if the fight goes on; reinforcement guard joins at round 7
@@ -1160,15 +1160,18 @@ function reviveHim(S, label) {
   newScene(S);
   if (S.esheva) S.esheva.spirit = Math.min(S.esheva.max, S.esheva.spirit + S.R.esheva.regen);
   const R = S.R, t = S.trav, before = t.blood;
-  const prayer = eshevaSpend(S, R.esheva.prayer);
-  if (prayer) { t.blood = t.maxb; R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; t.wd[p] = 0; }); }
-  else { t.blood = Math.max(t.blood, Math.ceil(t.maxb / 2)); R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; if (t.wd[p] === 1) t.wd[p] = 0; }); }
+  // D-185: the revive is paid in Esheva's soul, not spirit: 2 soul for full HP and no wounds, 1 for full HP only
+  const E = S.esheva, whole = E.soul >= R.esheva.soulWhole, hpOnly = !whole && E.soul >= R.esheva.soulHp;
+  const paid = whole ? R.esheva.soulWhole : hpOnly ? R.esheva.soulHp : 0;
+  E.soul -= paid; S.acc.soul = (S.acc.soul || 0) + paid;
+  R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; if (whole) t.wd[p] = 0; });
+  if (paid) t.blood = t.maxb; else { t.blood = Math.max(t.blood, Math.ceil(t.maxb / 2)); R.places.forEach(p => { if (t.wd[p] === 1) t.wd[p] = 0; }); }
   t.bound = false; t.out = false; t.prone = false;
   syncF(t);
   S.acc.revived = (S.acc.revived || 0) + 1;
   S.care = 'revived'; S.offer = false;
-  S.careText = 'You come to as your companions finish the fight. ' + (prayer ? 'Esheva prays over you (2 spirit): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', every wound healed. Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.'
-                 : 'Esheva has no spirit for the prayer; she binds you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.');
+  S.careText = 'You come to as your companions finish the fight. ' + (paid ? 'Esheva gives of her own soul (' + paid + '): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (whole ? ', every wound healed.' : '; your wounds remain.') + ' Her soul: ' + E.soul + ' of ' + E.soulMax + '.'
+                 : 'Esheva has no soul left to give; she binds you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.');
   L(S, 'sys', S.careText + ' (' + label + ')');
 }
 function careVisit(S, label) {
@@ -1296,7 +1299,7 @@ function newGame(R, scene, cls, seed, nolog) {
   const S = { R: clone(R), scene: scene, cls: cls, rng: seed | 0, seed0: seed | 0, log: [], acc: newAcc(), plan: PLANS[scene], pi: 0, sub: 0, stage: null,
               phase: 'choose', outcome: null, nolog: !!nolog, acts: {}, choiceTarget: null, readIds: [], pre: null, f0: 0,
               offer: false, care: null, careText: '', careLabel: '', sum: null, sumCarry: null, fs: null };
-  { const E = S.R.esheva; S.esheva = { max: E.base + E.perLevel * E.level }; S.esheva.spirit = S.esheva.max; }
+  { const E = S.R.esheva; S.esheva = { max: E.base + E.perLevel * E.level, soulMax: E.soul }; S.esheva.spirit = S.esheva.max; S.esheva.soul = E.soul; }
   S.trav = makeTrav(S.R, cls, scene === 'S1a' || S.plan[0] === 'S2b');
   startStage(S);
   return S;
@@ -1515,7 +1518,7 @@ function travCard(S) {
   if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
   if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt at the arch', 'bad'));
-  if (S.esheva && S.plan.length > 1) chips.appendChild(chip('Esheva: spirit ' + S.esheva.spirit + ' of ' + S.esheva.max, ''));
+  if (S.esheva && S.plan.length > 1) chips.appendChild(chip('Esheva: spirit ' + S.esheva.spirit + ' of ' + S.esheva.max + ', soul ' + S.esheva.soul + ' of ' + S.esheva.soulMax, ''));
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: automatic after a Guard against All in', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
