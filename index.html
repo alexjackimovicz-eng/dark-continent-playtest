@@ -108,6 +108,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fb6a0;flex:none}
 .act:hover{background:#25423d}
 .alabel{font:400 21px/1.15 "Alegreya SC",Georgia,serif}
 .asub{font-size:14px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+.act[aria-pressed=true]{background:rgba(70,150,130,.28);box-shadow:0 0 0 2px var(--verd) inset}
 .act.off{border:2px dashed #6b6070;color:var(--faint);background:transparent;cursor:not-allowed}
 .act.off .asub{color:var(--faint)}
 .act.off:hover{background:transparent}
@@ -293,7 +294,7 @@ const RULES = {
   shout: 3,                         // d6 <= 3: a rescuer's shout gives the second guard's intent (50 percent of rounds)
   // the lobby, second wave (S5), D-162
   breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
-  prayer: { def: 1, rounds: 2, cost: 0 }, devSpirit: { base: 3, perLevel: 2, level: 1 },   // D-200, D-202: the Devotee's guarding prayer, a cantrip: +1 defense for two rounds; free before the guard closes; renewable mid-fight, at the cost of the attack, only while no guard is on him; cantrips cost no spirit (his pool, 3 + 2 a level, is for spells after initiation)
+  prayer: { def: 1, rounds: 2, cost: 0, quickInit: 2 }, devSpirit: { base: 3, perLevel: 2, level: 1 },   // D-200, D-202, D-207: the Devotee's guarding prayer, a cantrip: +1 defense for two rounds; free before the guard closes; renewed mid-fight as a quick action (-2 initiative, keeps the action), while no guard is on him or while he Guards
   breakFrom: 4, turnRound: 3, breakRound: 5,   // scripted (D-183): at round 5 one guard still on a companion breaks off and joins the attack on you
   esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, spell3: 3, preserve: 1, wardCost: 1, castEvery: 2, soul: 7, soulWhole: 2, soulHp: 1 },   // D-196: level 3 improved healing (3 spirit); Preservation (level 1); her ward (a level 1 defensive blessing) costs 1 spirit a fight; in the lobby she casts a level 1 combat spell every other round   // D-183/D-185 stand-ins: spirit 4 + 2 a level, +1 in each lull; a level 1 healing spell costs 1 spirit (level n costs n); the revive is paid in soul: 2 for full HP and no wounds, 1 for full HP only; soul 7 (6 to 7 at level 5)
         // round 3: if no guard is on him, the guard with the LEAST HP turns
@@ -692,6 +693,11 @@ function beginRound(S) {
   S.r += 1;
   const r = S.r;
   L(S, 'round', 'Round ' + r, '');
+  if (o.clock && o.scene === 'S5' && !acc.hurt) {
+    if (r === 1) L(S, 'sys', 'At the arch, Nurai holds the doorway behind you.');
+    else if (r === R.hurtRound - 1) L(S, 'bad', 'At the arch, Nurai is being driven back.');
+    else if (r === R.hurtRound) L(S, 'bad', 'At the arch, Nurai is losing ground: if this fight is still going at the end of this round, she will be hurt.');
+  }
   if (o.rescuer && S.esheva && r % S.R.esheva.castEvery === 0 && eshevaSpend(S, 1)) L(S, 'sys', 'Beside the companions, Esheva casts a level 1 combat spell (1 spirit). Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.');
   st.landed = 0;
   S.busy = false;
@@ -876,7 +882,7 @@ function availableActions(S) {
   else if (scr) A.D = no(sw);
   else if (!drawReady(S)) A.D = no('The draught is for a crowd or when you are under three-quarters HP.');
   else A.D = yes;
-  A.Y = !S.dev || o.tavern ? no('Only the Devotee has the guarding prayer.') : S.r === 1 ? (S.prayed ? no('You have already prayed.') : yes) : (S.r <= (S.prayUntil || 0)) ? no('The prayer is still on you.') : !(o.lobby && S.lb && !S.lb.on.length) ? no('A guard is on you: you cannot stop to pray. You can renew it only while no guard is attacking you.') : yes;
+  A.Y = !S.dev || o.tavern ? no('Only the Devotee has the guarding prayer.') : S.r === 1 ? (S.prayed ? no('You have already prayed.') : yes) : (S.r <= (S.prayUntil || 0)) ? no('The prayer is still on you.') : yes;   // D-207: renewed as a quick action; with a guard on you, only together with Guard (quickPrayOk)
   const co = calloutOptions(S);
   A.C = co.opts.length ? yes : no(co.reason);
   return A;
@@ -976,6 +982,7 @@ function resolveRound(S, choice) {
       L(S, 'good', 'Callout: you name ' + cand.name + '. He makes no attack on you this round' + (cand.intent === 'B' ? ' and does not leave' : '') + '.');
     }
   }
+  if (ch.pray && S.dev && !o.tavern && r > 1 && r > (S.prayUntil || 0) && quickPrayOk(S, ch.act)) quickPray(S);
   const order = S.pre.order.map(x => x === 'T' ? trav : foeById(S, x));
   let early = null;
   if (R.postureEarly && !trav.out && trav.forfeit_r !== r && !trav.prone && !trav.swordDown && !(o.pickup && r === 1)) {
@@ -1022,8 +1029,7 @@ function resolveRound(S, choice) {
         act = cm.act; d = cm.d;
       }
       if (act === 'B' || act === 'L' || act === 'T' || act === 'N') {
-        if (act === 'Y') { S.busy = true; S.prayUntil = r + 1; acc.prayers = (acc.prayers || 0) + 1; L(S, 'you', 'With no guard on you, you pray again: +' + R.prayer.def + ' defense this round and next. A faint glow, and it fades.'); }
-        else if (act === 'N') {
+        if (act === 'N') {
           acc.binds++; S.busy = true;
           // one Bind stops light bleeding at one place (the costliest first); heavy bleeding at a place takes two
           let wp = null;
@@ -1141,6 +1147,33 @@ function eshevaRegen(S) {
   const before = S.esheva.spirit; S.esheva.spirit = Math.min(S.esheva.max, S.esheva.spirit + S.R.esheva.regen);
   if (S.esheva.spirit > before) L(S, 'sys', 'In the lull Esheva recovers ' + (S.esheva.spirit - before) + ' spirit (' + S.esheva.spirit + ' of ' + S.esheva.max + ').');
   if (S.dev) { const b = S.dev.spirit; S.dev.spirit = Math.min(S.dev.max, S.dev.spirit + 1); if (S.dev.spirit > b) L(S, 'sys', 'You recover 1 spirit (' + S.dev.spirit + ' of ' + S.dev.max + ').'); }
+}
+// D-207: a quick action is one per round and costs 2 initiative; it keeps the main action. The guarding prayer's own condition: it can be renewed
+// while no guard is on you, or while you Guard (a man holding back to defend himself has a moment to center; one throwing himself into an attack has not).
+// D-207: Nurai's state at the arch, shown round by round in the second wave so the danger is visible before it lands (the clock is unchanged: hurt at the end of round hurtRound).
+function nuraiState(S) {
+  if (!(S.o && S.o.clock && S.o.scene === 'S5')) return null;
+  const R = S.R, r = S.r, hr = R.hurtRound;
+  if (S.acc.hurt) return { k: 'hurt', txt: 'hurt: she is cut and falls back from the arch' };
+  if (S.phase === 'over' || (S.st && S.st.result)) return { k: 'held', txt: 'she held the arch' };
+  if (r >= hr) return { k: 'losing', txt: 'losing ground: if this fight is still going at the end of this round, she will be hurt' };
+  if (r === hr - 1) return { k: 'driven', txt: 'driven back: she is giving ground' };
+  return { k: 'holding', txt: 'holding the arch' };
+}
+function unengaged(S) { return !!(S.o.lobby && S.lb && !S.lb.on.length); }
+function quickPrayOk(S, act) { return unengaged(S) || act === 'G'; }
+function quickPray(S) {
+  const R = S.R, r = S.r, pre = S.pre;
+  S.prayUntil = r + 1; S.acc.prayers = (S.acc.prayers || 0) + 1; S.acc.quick = (S.acc.quick || 0) + 1;
+  const me = pre.init.find(q => q.id === 'T');
+  if (me) {
+    me.tot -= R.prayer.quickInit;
+    const rank = pre.init.map((q, i) => ({ q: q, i: i })).sort((a, b) => (b.q.tot - a.q.tot) || (a.i - b.i)).map(x => x.q.id);
+    if (!pre.scoutFirst) pre.order = rank;
+    pre.names = pre.order.map(x => x === 'T' ? 'You' : foeById(S, x).name);
+  }
+  L(S, 'you', 'A quick action: you murmur the guarding prayer again, +' + R.prayer.def + ' defense this round and next. A faint glow, and it fades. It costs you ' +
+    R.prayer.quickInit + ' initiative' + (me ? ' (now ' + me.tot + '; order: ' + pre.names.join(', ') + ')' : '') + '.');
 }
 function castPrayer(S) {   // D-200: a pre-combat cantrip; it does not use the round's action
   const R = S.R; S.dev.spirit -= R.prayer.cost; S.prayed = true; S.prayUntil = R.prayer.rounds; S.acc.prayers = (S.acc.prayers || 0) + 1;
@@ -1420,7 +1453,7 @@ function newFight() {
   state.fight += 1;
   state.used = clone(state.dials);
   state.S = newGame(rulesFromDials(state.dials), state.scene, state.cls, newSeed(), false);
-  state.sel = { callout: null };
+  state.sel = { callout: null, pray: false };
   hintText = '';
   render();
 }
@@ -1573,7 +1606,9 @@ function travCard(S) {
   if (t.steady_guard) chips.appendChild(chip('Next Guard +' + S.R.steadyGuard, 'good'));
   if (o.ward && S.phase === 'choose') chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
-  if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt', 'bad'));
+  { const ns = nuraiState(S);
+    if (ns) chips.appendChild(chip('Nurai at the arch: ' + ns.txt, ns.k === 'holding' || ns.k === 'held' ? '' : 'bad'));
+    else if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt', 'bad')); }
   if (S.dev && !o.tavern) chips.appendChild(chip('Your spirit ' + S.dev.spirit + ' of ' + S.dev.max, ''));
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: when an All in guard misses your Guard, he attacks at -2 next round (in place of the opening while two or more guards stand or he is above half HP)', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
@@ -1754,7 +1789,7 @@ function actionDefs(S) {
   if (o.can_break) list.push({ key: 'B', label: 'Block', sub: 'give up your attack to hold a Breaking guard' });
   if (S.cls === 'Rogue' || S.cls === 'Devotee') list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? "clears shock and the heavy wound's penalty (not the wound itself); next Guard +" + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
   if (o.pickup || t.swordDown || t.prone) list.push({ key: 'W', label: t.prone ? 'Get up' : 'Take the sword', sub: t.prone ? 'no attack; you are prone, defense -2 until you are up' : 'no attack this round; you count as Guarding' });
-  if (S.dev && !o.tavern) list.push({ key: 'Y', label: 'Guarding prayer', sub: S.r === 1 ? 'a cantrip before he closes: +' + R.prayer.def + ' defense for two rounds; free, and it does not cost your attack' : 'renew it: +' + R.prayer.def + ' defense this round and next; it takes your attack; only while no guard is on you' });
+  if (S.dev && !o.tavern) list.push({ key: 'Y', label: 'Guarding prayer', sub: S.r === 1 ? 'a cantrip before he closes: +' + R.prayer.def + ' defense for two rounds; free, and it does not cost your attack' : (state.sel && state.sel.pray ? 'chosen: now pick your action' + (unengaged(S) ? '' : ' (with a guard on you, Guard)') + '; click again to cancel' : 'renew it as a quick action: +' + R.prayer.def + ' defense this round and next; your initiative -' + R.prayer.quickInit + '; you keep your action. With a guard on you, only while you Guard. Click it, then your action') });
   if (S.cls === 'Devotee' && o.draught) list.push({ key: 'D', label: 'Sleeping draught', sub: 'once in the escape: a guard sleeps 1D' + R.draughtDie + ' rounds; instead of attacking' });
   return list;
 }
@@ -1780,7 +1815,13 @@ function takeAction(key) {
   const av = availableActions(S);
   if (!av[key] || !av[key].ok) { hintText = av[key] ? av[key].why : ''; renderHint(); return; }
   if (key === 'Y' && S.r === 1) { castPrayer(S); hintText = ''; render(); return; }
+  if (key === 'Y') { state.sel.pray = !state.sel.pray; hintText = state.sel.pray ? 'Guarding prayer chosen as a quick action. Now choose your action' + (unengaged(S) ? '.' : ': with a guard on you, the prayer can be renewed only while you Guard.') : 'Guarding prayer cancelled.'; render(); return; }
   const c = buildChoice(S, key);
+  if (state.sel.pray) {
+    if (!quickPrayOk(S, c.act)) { hintText = 'With a guard on you, you can renew the prayer only while you Guard. Choose Guard, or click the prayer again to cancel it.'; renderHint(); return; }
+    c.pray = true;
+  }
+  state.sel.pray = false;
   play(S, c);
   state.sel.callout = null;
   hintText = '';
@@ -1789,7 +1830,17 @@ function takeAction(key) {
 function autoPlayOne() {
   const S = state.S;
   if (S.phase !== 'choose') return;
-  if (availableActions(S).Y && availableActions(S).Y.ok) castPrayer(S);
+  const avY = availableActions(S).Y;
+  if (avY && avY.ok && S.r === 1) castPrayer(S);
+  state.sel.pray = false;
+  if (avY && avY.ok && S.r > 1) {   // D-207: auto-play renews the prayer when its condition holds: no guard on you, or the sensible choice is Guard
+    const ac = autoChoice(S);
+    if (quickPrayOk(S, ac[0].act)) {
+      L(S, 'sys', 'Auto-play: ' + ac[1] + ', and the guarding prayer as a quick action.');
+      play(S, Object.assign(ac[0], { callout: autoCalloutPick(S, true), autoDraught: true, pray: true }));
+      state.sel.callout = null; hintText = ''; render(); return;
+    }
+  }
   play(S, { deferred: true, callout: autoCalloutPick(S, true), autoDraught: true });
   state.sel.callout = null;
   hintText = '';
@@ -1823,6 +1874,7 @@ function renderActions() {
     let ok = !over && av[def.key] && av[def.key].ok;
     let why = over ? (S.phase === 'between' ? (S.offer ? 'Answer Esheva first, then Continue.' : 'Continue to the next scene first.') : 'The fight is over. Start a New fight.') : (av[def.key] ? av[def.key].why : '');
     if (!ok) { b.setAttribute('aria-disabled', 'true'); b.title = why; b.classList.add('off'); }
+    if (def.key === 'Y' && S.r > 1) b.setAttribute('aria-pressed', state.sel && state.sel.pray ? 'true' : 'false');
     b.addEventListener('click', () => {
       if (!ok) { hintText = def.label + ': ' + why; renderHint(); return; }
       takeAction(def.key);
@@ -1971,6 +2023,7 @@ function renderStatus() {
   else add('Your HP', S.trav.blood + ' of ' + S.trav.maxb + ' (HP lost to blows and bleeding: ' + S.acc.dmg_taken + ')');
   add('Blows landed', 'by you ' + S.acc.tland + ' of ' + S.acc.tatk + '; on you ' + S.acc.gland + ' of ' + S.acc.gatk + (S.acc.ward ? ' (the ward turned one aside)' : ''));
   if (S.o && S.o.lobby || S.acc.reinf || S.acc.hurt) {
+    { const ns = nuraiState(S); if (ns) add('Nurai at the arch', ns.txt); }
     add('Clock, round ' + S.R.hurtRound, S.acc.hurt ? (S.hurtName || 'a companion') + ' is hurt' : (S.stage === 'S5' && S.r > S.R.hurtRound ? 'not triggered' : 'not yet'));
     add('Clock, round ' + S.R.reinforceRound, S.acc.reinf ? 'a reinforcement guard joined' : (S.stage === 'S5' && S.r > S.R.reinforceRound ? 'not triggered' : 'not yet'));
     add('Break-offs', String(S.acc.brk_off));
@@ -2087,10 +2140,10 @@ function start(data) {
   if (data && data.S && data.S.trav && data.S.trav.wd && data.dials && data.scene) {
     state = data;
     state.dials = Object.assign(defaultDials(), state.dials);
-    if (!state.sel) state.sel = { callout: null };
+    if (!state.sel) state.sel = { callout: null, pray: false };
     if (!state.used) state.used = clone(state.dials);
   } else {
-    state = { scene: OPENING.scene, cls: OPENING.cls, showDice: false, dials: defaultDials(), used: defaultDials(), fight: 1, sel: { callout: null }, S: openingFight() };
+    state = { scene: OPENING.scene, cls: OPENING.cls, showDice: false, dials: defaultDials(), used: defaultDials(), fight: 1, sel: { callout: null, pray: false }, S: openingFight() };
   }
   renderDials();
   if (window.matchMedia && window.matchMedia('(min-width: 720px)').matches) $('dials').open = true;
