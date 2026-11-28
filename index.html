@@ -143,6 +143,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fb6a0;flex:none}
 .e-hit{border-left:3px solid var(--verd)}
 .e-dmg{border-left:3px solid var(--blood)}
 .e-ward{border-left:3px dashed var(--verd)}
+.card.praying{box-shadow:0 0 0 1px rgba(63,182,160,.5),0 0 18px rgba(63,182,160,.35)}
 .esheva{margin-top:.6rem;padding:.5rem .6rem;border:1px solid rgba(63,182,160,.45);border-radius:6px;font-size:.85rem}
 .esheva .eshead{font-weight:600;color:var(--verd);margin-bottom:.2rem}
 .esheva .esrow.low{color:var(--blood)}
@@ -292,7 +293,7 @@ const RULES = {
   shout: 3,                         // d6 <= 3: a rescuer's shout gives the second guard's intent (50 percent of rounds)
   // the lobby, second wave (S5), D-162
   breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
-  prayer: { def: 1, rounds: 2, cost: 1 }, devSpirit: { base: 3, perLevel: 2, level: 1 },   // D-200: the Devotee's guarding prayer, a cantrip cast before the guard closes: +1 defense for rounds 1 and 2, 1 of his spirit (his pool 3 + 2 a level, stand-ins)
+  prayer: { def: 1, rounds: 2, cost: 0 }, devSpirit: { base: 3, perLevel: 2, level: 1 },   // D-200, D-202: the Devotee's guarding prayer, a cantrip: +1 defense for two rounds; free before the guard closes; renewable mid-fight, at the cost of the attack, only while no guard is on him; cantrips cost no spirit (his pool, 3 + 2 a level, is for spells after initiation)
   breakFrom: 4, turnRound: 3, breakRound: 5,   // scripted (D-183): at round 5 one guard still on a companion breaks off and joins the attack on you
   esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, spell3: 3, preserve: 1, wardCost: 1, castEvery: 2, soul: 7, soulWhole: 2, soulHp: 1 },   // D-196: level 3 improved healing (3 spirit); Preservation (level 1); her ward (a level 1 defensive blessing) costs 1 spirit a fight; in the lobby she casts a level 1 combat spell every other round   // D-183/D-185 stand-ins: spirit 4 + 2 a level, +1 in each lull; a level 1 healing spell costs 1 spirit (level n costs n); the revive is paid in soul: 2 for full HP and no wounds, 1 for full HP only; soul 7 (6 to 7 at level 5)
         // round 3: if no guard is on him, the guard with the LEAST HP turns
@@ -618,7 +619,7 @@ function doAttack(S, a, d, r, free) {
     return false;
   }
   st.landed++;
-  if (youA && !free && d.intent === 'B' && (a.action === 'S' || a.action === 'P')) d.interrupted = true;
+  if (youA && !free && d.intent === 'B' && (a.action === 'S' || a.action === 'P') && g >= 1) d.interrupted = true;   // D-202: a glancing blow does not stop a man determined to run
   if (youA) acc.tland++; else acc.gland++;
   if (o.tavern) return brawlHit(S, a, d, g, capped, youA, verb, dice);
   const before = d.blood;
@@ -875,7 +876,7 @@ function availableActions(S) {
   else if (scr) A.D = no(sw);
   else if (!drawReady(S)) A.D = no('The draught is for a crowd or when you are under three-quarters HP.');
   else A.D = yes;
-  A.Y = !S.dev || o.tavern ? no('Only the Devotee has the guarding prayer.') : S.prayed ? no('You have already prayed in this fight.') : S.r !== 1 ? no('Only before the guard closes, in round 1.') : S.dev.spirit < R.prayer.cost ? no('You have no spirit left.') : yes;
+  A.Y = !S.dev || o.tavern ? no('Only the Devotee has the guarding prayer.') : S.r === 1 ? (S.prayed ? no('You have already prayed.') : yes) : (S.r <= (S.prayUntil || 0)) ? no('The prayer is still on you.') : !(o.lobby && S.lb && !S.lb.on.length) ? no('A guard is on you: you cannot stop to pray. You can renew it only while no guard is attacking you.') : yes;
   const co = calloutOptions(S);
   A.C = co.opts.length ? yes : no(co.reason);
   return A;
@@ -1021,7 +1022,8 @@ function resolveRound(S, choice) {
         act = cm.act; d = cm.d;
       }
       if (act === 'B' || act === 'L' || act === 'T' || act === 'N') {
-        if (act === 'N') {
+        if (act === 'Y') { S.busy = true; S.prayUntil = r + 1; acc.prayers = (acc.prayers || 0) + 1; L(S, 'you', 'With no guard on you, you pray again: +' + R.prayer.def + ' defense this round and next. A faint glow, and it fades.'); }
+        else if (act === 'N') {
           acc.binds++; S.busy = true;
           // one Bind stops light bleeding at one place (the costliest first); heavy bleeding at a place takes two
           let wp = null;
@@ -1081,7 +1083,7 @@ function endRound(S, n_on) {
   if (hid.length && !S.nolog) L(S, 'hid', 'Not read this round: ' + hid.map(x => foeById(S, x.id).name + ' was ' + INTENT_NAME[x.intent]).join('; ') + '.');
   foes.forEach(f => {
     if (f.intent === 'B' && !f.out && !f.blocked && !f.callout && !f.interrupted) f.leaving = true;
-    else if (f.intent === 'B' && !f.out && f.interrupted && !f.blocked && !f.callout) L(S, 'good', f.name + ' was hit while Breaking: interrupted, he stays (next round he picks his intent again).');
+    else if (f.intent === 'B' && !f.out && f.interrupted && !f.blocked && !f.callout) L(S, 'good', f.name + ' was hit hard while Breaking (a light blow or worse): interrupted, he stays (next round he picks his intent again).');
     f.blocked = false;
   });
   if (!st.result) {
@@ -1142,7 +1144,7 @@ function eshevaRegen(S) {
 }
 function castPrayer(S) {   // D-200: a pre-combat cantrip; it does not use the round's action
   const R = S.R; S.dev.spirit -= R.prayer.cost; S.prayed = true; S.prayUntil = R.prayer.rounds; S.acc.prayers = (S.acc.prayers || 0) + 1;
-  L(S, 'you', 'Before the guard closes, you pray: +' + R.prayer.def + ' defense for rounds 1 and 2. Your spirit: ' + S.dev.spirit + ' of ' + S.dev.max + '.');
+  L(S, 'you', 'Before the guard closes, you pray: +' + R.prayer.def + ' defense for rounds 1 and 2. A faint glow settles on you, and fades.');
 }
 function eshevaSpend(S, n) { if (!S.esheva || S.esheva.spirit < n) return false; S.esheva.spirit -= n; S.acc.spirit = (S.acc.spirit || 0) + n; return true; }
 function tendHim(S, label, unasked, full) {
@@ -1338,7 +1340,7 @@ function settle(S) {
     return;
   }
   S.phase = 'over'; S.outcome = res;
-  const msg = { rescued: 'The rescue fires: your companions pull you out. In the full escape you would be revived at half HP before the next scene.', loss: 'You are down. The fight is lost.',
+  const msg = { rescued: 'The rescue fires: your companions pull you out. In the full escape you would be revived at half HP before the next scene.', loss: (S.o && S.o.tavern) ? 'You are knocked down: Mazhir wins the brawl. The arrest follows all the same.' : 'You are down. The fight is lost.',
                 broken: 'Six rounds: the crowd and the keeper pull you apart. A draw; the arrest still follows.', stalled: 'The fight stalls.' }[res];
   L(S, res === 'rescued' || res === 'broken' ? 'bad' : 'bad', msg);
 }
@@ -1576,6 +1578,7 @@ function travCard(S) {
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: when an All in guard misses your Guard, he attacks at -2 next round (in place of the opening while two or more guards stand or he is above half HP)', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
+  if (S.prayUntil && S.r <= S.prayUntil && S.phase === 'choose') { chips.appendChild(chip('Guarding prayer +' + S.R.prayer.def + ': ' + (S.prayUntil - S.r + 1 > 1 ? (S.prayUntil - S.r + 1) + ' rounds left' : 'last round'), 'good')); card.classList.add('praying'); }
   if (S.cls === 'Devotee') {
     chips.appendChild(chip(t.steady_used ? 'Steadying spent' : 'Steadying ready', t.steady_used ? '' : 'good'));
     if (o.draught) chips.appendChild(chip(t.draught_used ? 'Draught spent' : 'Draught ready', t.draught_used ? '' : 'good'));
@@ -1624,6 +1627,7 @@ function foeCard(S, f, facing) {
     if (facing === f.id) chips.appendChild(chip('Facing', 'good'));
     if (o.lobby) chips.appendChild(lb.on.includes(f.id) ? chip('On you', 'bad') : chip('Engaged with ' + rescuerOf(S, f)));
     if (f.distracted) chips.appendChild(chip('Distracted, flanked', 'gold'));
+    else if (f.heldByRescuer && !f.out) chips.appendChild(chip('Flanked: held by a rescuer', 'gold'));
     if (f.sleep_until >= S.r) chips.appendChild(chip('Senseless; wakes in round ' + (f.sleep_until + 1), 'gold'));
     if (f.callout) chips.appendChild(chip('Called out', 'gold'));
     if (f.bound_round >= S.r) chips.appendChild(chip('Bound ' + sgn(S.R.bindAtk), 'gold'));
@@ -1658,7 +1662,7 @@ function bannerFill(S, b) {
   b.appendChild(head);
   if (S.phase === 'over') {
     const good = S.outcome === 'win';
-    const msg = { win: (S.o && S.o.tavern) ? 'You win the brawl. The arrest follows all the same.' : 'You win. The way is clear.', rescued: (S.plan.length > 1 ? 'The escape is made, but you went down ' + (S.acc.rescues || 1) + ' time' + ((S.acc.rescues || 1) > 1 ? 's' : '') + ' and were revived.' : 'You went down; your companions finished the fight and Esheva revived you.'), loss: 'You are down.',
+    const msg = { win: (S.o && S.o.tavern) ? 'You win the brawl. The arrest follows all the same.' : 'You win. The way is clear.', rescued: (S.plan.length > 1 ? 'The escape is made, but you went down ' + (S.acc.rescues || 1) + ' time' + ((S.acc.rescues || 1) > 1 ? 's' : '') + ' and were revived.' : 'You went down; your companions finished the fight and Esheva revived you.'), loss: (S.o && S.o.tavern) ? 'Mazhir wins the brawl. The arrest follows all the same.' : 'You are down.',
                   broken: 'Six rounds: the brawl is broken up. A draw; the arrest still follows.', stalled: 'The fight stalls.' }[S.outcome] || 'The fight is over.';
     b.appendChild(h('div', 'readline ' + (good ? 'good' : 'bad'), msg));
     if (S.outcome === 'rescued' && S.careText) b.appendChild(h('div', 'readsub', S.careText));
@@ -1689,7 +1693,7 @@ function bannerFill(S, b) {
       row.appendChild(yes); row.appendChild(no);
       b.appendChild(row);
       b.appendChild(h('div', 'readsub', 'Continue waits for your answer. The class edges, ward and Callout start fresh either way.'));
-    } else b.appendChild(h('div', 'readsub', 'The class edges, ward and Callout start fresh. Continue to ' + S.plan[S.pi + 1] + '.'));
+    } else b.appendChild(h('div', 'readsub', 'The class edges, ward and Callout start fresh. Continue to ' + (SHORT[S.plan[S.pi + 1]] || S.plan[S.pi + 1]) + '.'));
     return;
   }
   const pre = S.pre;
@@ -1750,7 +1754,7 @@ function actionDefs(S) {
   if (o.can_break) list.push({ key: 'B', label: 'Block', sub: 'give up your attack to hold a Breaking guard' });
   if (S.cls === 'Rogue' || S.cls === 'Devotee') list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? "clears shock and the heavy wound's penalty (not the wound itself); next Guard +" + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
   if (o.pickup || t.swordDown || t.prone) list.push({ key: 'W', label: t.prone ? 'Get up' : 'Take the sword', sub: t.prone ? 'no attack; you are prone, defense -2 until you are up' : 'no attack this round; you count as Guarding' });
-  if (S.dev && !o.tavern) list.push({ key: 'Y', label: 'Guarding prayer', sub: 'a cantrip before he closes, round 1 only: +' + R.prayer.def + ' defense for rounds 1 and 2; 1 of your spirit; it does not cost your attack' });
+  if (S.dev && !o.tavern) list.push({ key: 'Y', label: 'Guarding prayer', sub: S.r === 1 ? 'a cantrip before he closes: +' + R.prayer.def + ' defense for two rounds; free, and it does not cost your attack' : 'renew it: +' + R.prayer.def + ' defense this round and next; it takes your attack; only while no guard is on you' });
   if (S.cls === 'Devotee' && o.draught) list.push({ key: 'D', label: 'Sleeping draught', sub: 'once in the escape: a guard sleeps 1D' + R.draughtDie + ' rounds; instead of attacking' });
   return list;
 }
@@ -1762,6 +1766,7 @@ function buildChoice(S, key) {
   else if (key === 'G') { c.act = 'G'; c.guardTarget = sel; }
   else if (key === 'B') c.act = 'B';
   else if (key === 'N') c.act = 'N';
+  else if (key === 'Y') c.act = 'Y';
   else if (key === 'E') c.act = edgeReady(S) || 'S';
   else if (key === 'W') c.act = 'W';
   else if (key === 'Q') c.act = 'Q';
@@ -1774,7 +1779,7 @@ function takeAction(key) {
   if (S.phase !== 'choose') return;
   const av = availableActions(S);
   if (!av[key] || !av[key].ok) { hintText = av[key] ? av[key].why : ''; renderHint(); return; }
-  if (key === 'Y') { castPrayer(S); hintText = ''; render(); return; }
+  if (key === 'Y' && S.r === 1) { castPrayer(S); hintText = ''; render(); return; }
   const c = buildChoice(S, key);
   play(S, c);
   state.sel.callout = null;
@@ -1869,7 +1874,7 @@ function renderActions() {
   $('autoBtn').classList.toggle('off', S.phase !== 'choose');
   $('goBtn').hidden = S.phase !== 'between';
   if (S.phase === 'between') {
-    $('goBtn').textContent = 'Continue to ' + S.plan[S.pi + 1];
+    $('goBtn').textContent = 'Continue to ' + (SHORT[S.plan[S.pi + 1]] || S.plan[S.pi + 1]);
     $('goBtn').setAttribute('aria-disabled', S.offer ? 'true' : 'false');
     $('goBtn').classList.toggle('off', !!S.offer);
     $('goBtn').title = S.offer ? 'Answer Esheva first: Accept or Decline.' : '';
@@ -1972,6 +1977,11 @@ function renderStatus() {
   }
   if (S.acc.runner) add('Runner', 'a guard got away in the first wave: the second wave has three guards');
   if (S.acc.seized) add('Prisoner', 'the guard reached the village prisoner');
+  if (S.phase === 'over' && S.esheva && S.plan.length > 1) {   // the group's state at the end, shown without judgment (D-202)
+    add('You', S.trav.blood + ' of ' + S.trav.maxb + ' HP' + (S.acc.rescues ? '; overwhelmed ' + S.acc.rescues + ' time' + (S.acc.rescues > 1 ? 's' : '') + ' and revived' : '; never overwhelmed'));
+    add('Esheva', 'spirit ' + S.esheva.spirit + ' of ' + S.esheva.max + '; soul points ' + S.esheva.soul + ' of ' + S.esheva.soulMax + (S.esheva.soul < S.esheva.soulMax ? ' (' + (S.esheva.soulMax - S.esheva.soul) + ' given for you)' : ''));
+    add('The others', [S.acc.hurt ? (S.hurtName || 'a companion') + ' was hurt' : 'no companion hurt', S.acc.runner ? 'a runner got away' : 'no runner got away', S.acc.seized ? 'the guard reached the village prisoner' : 'the village prisoner was kept safe', S.acc.reinf ? 'a reinforcement came' : 'no reinforcement came'].join('; '));
+  }
   if (S.phase === 'over') add('Result', S.outcome);
 }
 
