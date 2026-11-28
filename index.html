@@ -1170,7 +1170,7 @@ function reviveHim(S, label) {
   syncF(t);
   S.acc.revived = (S.acc.revived || 0) + 1;
   S.care = 'revived'; S.offer = false;
-  S.careText = 'You come to as your companions finish the fight. ' + (paid ? 'Esheva gives of her own soul (' + paid + '): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (whole ? ', every wound healed.' : '; your wounds remain.') + ' Her soul: ' + E.soul + ' of ' + E.soulMax + '.'
+  S.careText = 'You come to as your companions finish the fight. ' + (paid ? 'Esheva gives of her own soul (' + paid + ' soul point' + (paid > 1 ? 's' : '') + ', a full revive): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (whole ? ', every wound healed.' : '; your wounds remain.') + ' Her soul points: ' + E.soul + ' of ' + E.soulMax + ' (the first 2 cost her nothing in a fight).'
                  : 'Esheva has no soul left to give; she binds you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.');
   L(S, 'sys', S.careText + ' (' + label + ')');
 }
@@ -1518,7 +1518,7 @@ function travCard(S) {
   if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
   if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt at the arch', 'bad'));
-  if (S.esheva && S.plan.length > 1) chips.appendChild(chip('Esheva: spirit ' + S.esheva.spirit + ' of ' + S.esheva.max + ', soul ' + S.esheva.soul + ' of ' + S.esheva.soulMax, ''));
+  if (S.esheva && S.plan.length > 1) chips.appendChild(chip('Esheva: spirit ' + S.esheva.spirit + ' of ' + S.esheva.max + ', soul points ' + S.esheva.soul + ' of ' + S.esheva.soulMax, ''));
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: automatic after a Guard against All in', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
