@@ -109,6 +109,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fb6a0;flex:none}
 .alabel{font:400 21px/1.15 "Alegreya SC",Georgia,serif}
 .asub{font-size:14px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
 .act[aria-pressed=true]{background:rgba(70,150,130,.28);box-shadow:0 0 0 2px var(--verd) inset}
+.readsub.nurai{font-weight:600}
+.readsub.nurai.bad{color:var(--bone);border-left:3px solid var(--blood);padding-left:10px}
 .act.off{border:2px dashed #6b6070;color:var(--faint);background:transparent;cursor:not-allowed}
 .act.off .asub{color:var(--faint)}
 .act.off:hover{background:transparent}
@@ -544,8 +546,9 @@ function doAttack(S, a, d, r, free) {
       const gn = d.guarded !== null && foeById(S, d.guarded) ? foeById(S, d.guarded).name : 'no one';
       dnotes.push('Guard is against ' + gn + ' only: no +' + R.guardDef + ' against ' + a.name);
     }
-    dmod = amDef + d.def_extra + (d === S.trav && S.r <= (S.prayUntil || 0) ? S.R.prayer.def : 0);
-    if (d === S.trav && S.r <= (S.prayUntil || 0)) dnotes.push('prayer +' + S.R.prayer.def);
+    dmod = amDef + d.def_extra + (d === S.trav && prayCovers(S, a) ? S.R.prayer.def : 0);
+    if (d === S.trav && prayCovers(S, a)) dnotes.push('prayer +' + S.R.prayer.def);
+    else if (d === S.trav && S.r <= (S.prayUntil || 0)) dnotes.push('the renewed prayer is not up yet: he acts before you');
     if (d.prone) { dmod -= 2; dnotes.push('prone -2'); }
     if (amDef) dnotes.push(ACT_NAME[d.action] + ' ' + sgn(amDef));
     if (d.def_extra) dnotes.push('steadied Guard +' + d.def_extra);
@@ -695,8 +698,9 @@ function beginRound(S) {
   L(S, 'round', 'Round ' + r, '');
   if (o.clock && o.scene === 'S5' && !acc.hurt) {
     if (r === 1) L(S, 'sys', 'At the arch, Nurai holds the doorway behind you.');
-    else if (r === R.hurtRound - 1) L(S, 'bad', 'At the arch, Nurai is being driven back.');
-    else if (r === R.hurtRound) L(S, 'bad', 'At the arch, Nurai is losing ground: if this fight is still going at the end of this round, she will be hurt.');
+    else if (r === R.hurtRound - 2) L(S, 'bad', 'At the arch, Nurai is being driven back.');
+    else if (r === R.hurtRound - 1) L(S, 'bad', 'At the arch, Nurai is losing ground: she cannot hold much longer.');
+    else if (r === R.hurtRound) L(S, 'bad', 'At the arch, Nurai is about to fall: if this fight is still going at the end of this round, she will be hurt.');
   }
   if (o.rescuer && S.esheva && r % S.R.esheva.castEvery === 0 && eshevaSpend(S, 1)) L(S, 'sys', 'Beside the companions, Esheva casts a level 1 combat spell (1 spirit). Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.');
   st.landed = 0;
@@ -1155,15 +1159,26 @@ function nuraiState(S) {
   if (!(S.o && S.o.clock && S.o.scene === 'S5')) return null;
   const R = S.R, r = S.r, hr = R.hurtRound;
   if (S.acc.hurt) return { k: 'hurt', txt: 'hurt: she is cut and falls back from the arch' };
-  if (S.phase === 'over' || (S.st && S.st.result)) return { k: 'held', txt: 'she held the arch' };
-  if (r >= hr) return { k: 'losing', txt: 'losing ground: if this fight is still going at the end of this round, she will be hurt' };
-  if (r === hr - 1) return { k: 'driven', txt: 'driven back: she is giving ground' };
-  return { k: 'holding', txt: 'holding the arch' };
+  if (S.phase === 'over' || (S.st && S.st.result)) return { k: 'held', txt: 'she held' };
+  if (r >= hr) return { k: 'falling', txt: 'about to fall: if this fight is still going at the end of this round, she will be hurt' };
+  if (r === hr - 1) return { k: 'losing', txt: 'losing ground: she cannot hold much longer' };
+  if (r === hr - 2) return { k: 'driven', txt: 'driven back: she is giving ground' };
+  return { k: 'holding', txt: 'holding' };
 }
 function unengaged(S) { return !!(S.o.lobby && S.lb && !S.lb.on.length); }
 function quickPrayOk(S, act) { return unengaged(S) || act === 'G'; }
+// D-210: a quick action happens at the caster's own initiative; his main action comes 2 points later. A foe faster than his own initiative
+// attacks before the renewed prayer takes hold (ties go to the traveler, so an equal foe acts after it).
+function prayCovers(S, a) {
+  if (!(S.r <= (S.prayUntil || 0))) return false;
+  const q = S.qcast;
+  if (!q || q.r !== S.r || !S.pre) return true;
+  const row = S.pre.init.find(x => x.id === a.id);
+  return !row || row.tot <= q.tot;
+}
 function quickPray(S) {
   const R = S.R, r = S.r, pre = S.pre;
+  { const me0 = pre.init.find(q => q.id === 'T'); S.qcast = { r: r, tot: me0 ? me0.tot : 0 }; }
   S.prayUntil = r + 1; S.acc.prayers = (S.acc.prayers || 0) + 1; S.acc.quick = (S.acc.quick || 0) + 1;
   const me = pre.init.find(q => q.id === 'T');
   if (me) {
@@ -1173,9 +1188,10 @@ function quickPray(S) {
     pre.names = pre.order.map(x => x === 'T' ? 'You' : foeById(S, x).name);
   }
   L(S, 'you', 'A quick action: you murmur the guarding prayer again, +' + R.prayer.def + ' defense this round and next. A faint glow, and it fades. It costs you ' +
-    R.prayer.quickInit + ' initiative' + (me ? ' (now ' + me.tot + '; order: ' + pre.names.join(', ') + ')' : '') + '.');
+    R.prayer.quickInit + ' initiative' + (me ? ' (now ' + me.tot + '; order: ' + pre.names.join(', ') + ')' : '') + '. The prayer takes hold at your own initiative, ' + S.qcast.tot + ': anyone faster strikes before it.');
 }
 function castPrayer(S) {   // D-200: a pre-combat cantrip; it does not use the round's action
+  S.qcast = null;
   const R = S.R; S.dev.spirit -= R.prayer.cost; S.prayed = true; S.prayUntil = R.prayer.rounds; S.acc.prayers = (S.acc.prayers || 0) + 1;
   L(S, 'you', 'Before the guard closes, you pray: +' + R.prayer.def + ' defense for rounds 1 and 2. A faint glow settles on you, and fades.');
 }
@@ -1295,7 +1311,7 @@ function startFight(S, scen, foes) {
   S.f0 = S.acc.fled;
   S.choiceTarget = null;
   S.trav.opening = false; S.trav.opening_r = undefined;   // an opening is against one guard; it does not carry to the next
-  S.prayUntil = 0; S.prayed = false;
+  S.prayUntil = 0; S.prayed = false; S.qcast = null;
   if (S.o.ward && S.esheva) {
     if (eshevaSpend(S, S.R.esheva.wardCost)) { S.trav.ward_used = false; } else S.o.ward = false;
     if (S.o.ward) L(S, 'sys', 'Esheva lays her ward on you (a level 1 blessing, 1 spirit). Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.');
@@ -1735,6 +1751,7 @@ function bannerFill(S, b) {
   if (!pre) return;
   const tgt = targetDefault(S);
   if (S.sumCarry && S.r === 1) b.appendChild(h('div', 'readsub', S.sumCarry));
+  { const ns = nuraiState(S); if (ns) b.appendChild(h('div', 'readsub nurai ' + (ns.k === 'holding' || ns.k === 'held' ? '' : 'bad'), 'Nurai at the arch: ' + ns.txt + '.')); }   // D-210: in the banner, where the player looks
   const rd = pre.read.find(x => tgt && x.id === tgt.id);
   const rl = h('div', 'readline');
   if (rd) {
@@ -1758,13 +1775,23 @@ function bannerFill(S, b) {
   if (S.o.pickup && S.r === 1) b.appendChild(h('div', 'readsub', 'The sword lies a step away. This round you scramble for it and count as Guarding.'));
   const ord = h('div', 'order');
   ord.appendChild(h('span', 'orderlbl', 'Initiative: '));
-  pre.order.forEach((x, i) => {
+  let shown = pre.order, shownTot = id => pre.init.find(q => q.id === id).tot;
+  if (state.sel && state.sel.pray && S.dev && S.r > 1 && S.r > (S.prayUntil || 0)) {   // D-210: show the order the quick prayer would give, before the action is chosen
+    const qi = S.R.prayer.quickInit;
+    shownTot = id => pre.init.find(q => q.id === id).tot - (id === 'T' ? qi : 0);
+    if (!pre.scoutFirst) shown = pre.init.map((q, i) => ({ id: q.id, i: i })).sort((a, b) => (shownTot(b.id) - shownTot(a.id)) || (a.i - b.i)).map(x => x.id);
+  }
+  shown.forEach((x, i) => {
     const row = pre.init.find(q => q.id === x);
-    const c = h('span', 'ord' + (x === 'T' ? ' me' : ''), (i + 1) + '. ' + (x === 'T' ? 'You' : row.name) + ' ' + row.tot);
+    const c = h('span', 'ord' + (x === 'T' ? ' me' : ''), (i + 1) + '. ' + (x === 'T' ? 'You' : row.name) + ' ' + shownTot(x));
     c.title = row.name + ': die ' + row.v + ' + ' + row.init;
     ord.appendChild(c);
   });
   b.appendChild(ord);
+  if (shown !== pre.order || (state.sel && state.sel.pray && S.r > 1 && S.r > (S.prayUntil || 0))) {
+    const me = pre.init.find(q => q.id === 'T');
+    if (me) b.appendChild(h('div', 'readsub', 'With the guarding prayer as a quick action: it takes hold at your initiative, ' + me.tot + ', so anyone faster strikes before it; your attack comes at ' + (me.tot - S.R.prayer.quickInit) + '.'));
+  }
   if (pre.scoutFirst) b.appendChild(h('div', 'readsub', "The Scout's step: you strike first against a Breaking guard."));
 }
 
