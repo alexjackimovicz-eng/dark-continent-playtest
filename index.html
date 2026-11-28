@@ -290,7 +290,7 @@ const RULES = {
   // the lobby, second wave (S5), D-162
   breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
   breakFrom: 4, turnRound: 3, breakRound: 5,   // scripted (D-183): at round 5 one guard still on a companion breaks off and joins the attack on you
-  esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, soul: 7, soulWhole: 2, soulHp: 1 },   // D-183/D-185 stand-ins: spirit 4 + 2 a level, +1 in each lull; a level 1 healing spell costs 1 spirit (level n costs n); the revive is paid in soul: 2 for full HP and no wounds, 1 for full HP only; soul 7 (6 to 7 at level 5)
+  esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, spell3: 3, preserve: 1, wardCost: 1, castEvery: 2, soul: 7, soulWhole: 2, soulHp: 1 },   // D-196: level 3 improved healing (3 spirit); Preservation (level 1); her ward (a level 1 defensive blessing) costs 1 spirit a fight; in the lobby she casts a level 1 combat spell every other round   // D-183/D-185 stand-ins: spirit 4 + 2 a level, +1 in each lull; a level 1 healing spell costs 1 spirit (level n costs n); the revive is paid in soul: 2 for full HP and no wounds, 1 for full HP only; soul 7 (6 to 7 at level 5)
         // round 3: if no guard is on him, the guard with the LEAST HP turns
   // clocks
   hurtRound: 4, reinforceRound: 7,  // S5: companion hurt at the end of round 4 if the fight goes on; reinforcement guard joins at round 7
@@ -685,6 +685,7 @@ function beginRound(S) {
   S.r += 1;
   const r = S.r;
   L(S, 'round', 'Round ' + r, '');
+  if (o.rescuer && S.esheva && r % S.R.esheva.castEvery === 0 && eshevaSpend(S, 1)) L(S, 'sys', 'Beside the companions, Esheva casts a level 1 combat spell (1 spirit). Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.');
   st.landed = 0;
   S.busy = false;
   S.readIds = [];
@@ -845,9 +846,7 @@ function availableActions(S) {
   A.S = scr ? no(sw) : yes;
   A.P = scr ? no(sw) : yes;
   A.G = scr ? no(sw) : yes;
-  if (scr) A.N = no(sw);
-  else if (!trav.bleed) A.N = no('Bind works only while you are bleeding.');
-  else A.N = yes;
+  A.N = no('There is no tending in a fight (D-196).');
   if (scr) A.B = no(sw);
   else if (tgt && tgt.intent === 'B') A.B = yes;
   else A.B = no('Block works only on a guard who is Breaking.');
@@ -1130,12 +1129,13 @@ function eshevaSpend(S, n) { if (!S.esheva || S.esheva.spirit < n) return false;
 function tendHim(S, label, unasked, full) {
   const R = S.R, t = S.trav, before = t.blood, wasBleeding = t.bleed > 0;
   const hadWounds = t.w[0] + t.w[1] + t.w[2] > 0;
-  if (!eshevaSpend(S, R.esheva.spell)) {
+  const lvl3 = unasked && S.esheva && S.esheva.spirit * 2 > S.esheva.max && S.esheva.spirit >= R.esheva.spell3;
+  if (!eshevaSpend(S, lvl3 ? R.esheva.spell3 : R.esheva.spell)) {
     S.careText = 'Esheva has no spirit left to heal you; she binds what she can.';
     R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; }); t.bound = false; syncF(t);
     L(S, 'sys', S.careText + ' (' + label + ')'); return;
   }
-  const hp = d6(S) + d6(S), ranks = 1 + Math.floor(rnd(S) * 3);
+  const hp = d6(S) + d6(S) + (lvl3 ? d6(S) : 0), ranks = 1 + Math.floor(rnd(S) * 3) + (lvl3 ? 2 : 0);
   t.blood = Math.min(t.maxb, t.blood + hp);
   R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; });
   for (let k = 0; k < ranks; k++) {   // worst wound first
@@ -1149,10 +1149,11 @@ function tendHim(S, label, unasked, full) {
   const parts = [];
   if (wasBleeding) parts.push('the bleeding is stopped');
   if (hadWounds) parts.push(ranks + ' wound rank' + (ranks > 1 ? 's' : '') + ' healed, worst first');
-  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (2D: ' + hp + ')');
+  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (' + (lvl3 ? '3D' : '2D') + ': ' + hp + ')');
   const pool = ' Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.';
-  S.careText = 'Esheva casts a healing' + (unasked ? ', unasked' : '') + ': ' + parts.join('; ') + '.' + pool;
-  L(S, 'sys', 'Esheva casts a healing' + (unasked ? ', unasked' : '') + ' (' + label + ', 1 spirit): ' + parts.join('; ') + '.' + pool);
+  const nm = lvl3 ? 'improved healing (level 3, 3 spirit)' : 'a healing (level 1, 1 spirit)';
+  S.careText = 'Esheva casts ' + nm + (unasked ? ', unasked' : '') + ': ' + parts.join('; ') + '.' + pool;
+  L(S, 'sys', 'Esheva casts ' + nm + (unasked ? ', unasked' : '') + ' (' + label + '): ' + parts.join('; ') + '.' + pool);
 }
 // D-152: going down never ends the run. He comes to as the fight is finished by his companions,
 // revived to at least half HP, light wounds healed, bleeding bound, before the next sequence.
@@ -1160,8 +1161,21 @@ function reviveHim(S, label) {
   newScene(S);
   if (S.esheva) S.esheva.spirit = Math.min(S.esheva.max, S.esheva.spirit + S.R.esheva.regen);
   const R = S.R, t = S.trav, before = t.blood;
-  // D-185: the revive is paid in Esheva's soul, not spirit: 2 soul for full HP and no wounds, 1 for full HP only
-  const E = S.esheva, whole = E.soul >= R.esheva.soulWhole, hpOnly = !whole && E.soul >= R.esheva.soulHp;
+  // D-195, D-196: above half her spirit she revives him with improved healing (level 3); at half or below she gives soul points (D-185, D-188: 2 for full HP and no wounds, 1 for full HP only)
+  const E = S.esheva;
+  if (E.spirit * 2 > E.max && E.spirit >= R.esheva.spell3) {   // above half her spirit: improved healing, not soul
+    eshevaSpend(S, R.esheva.spell3);
+    const hp = d6(S) + d6(S) + d6(S), ranks = 3 + Math.floor(rnd(S) * 3);
+    t.blood = Math.min(t.maxb, Math.max(t.blood, 0) + hp); t.out = false; t.prone = false;
+    R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; });
+    for (let k = 0; k < ranks; k++) { let w = null; R.places.forEach(p => { if (t.wd[p] > 0 && (w === null || t.wd[p] > t.wd[w])) w = p; }); if (w === null) break; t.wd[w]--; }
+    t.bound = false; syncF(t);
+    S.acc.revived = (S.acc.revived || 0) + 1; S.care = 'revived'; S.offer = false;
+    S.careText = 'You come to as your companions finish the fight. Esheva casts improved healing (level 3, 3 spirit): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (3D: ' + hp + '); ' + ranks + ' wound ranks healed. Her spirit: ' + E.spirit + ' of ' + E.max + '.';
+    L(S, 'sys', S.careText + ' (' + label + ')');
+    return;
+  }
+  const whole = E.soul >= R.esheva.soulWhole, hpOnly = !whole && E.soul >= R.esheva.soulHp;
   const paid = whole ? R.esheva.soulWhole : hpOnly ? R.esheva.soulHp : 0;
   E.soul -= paid; S.acc.soul = (S.acc.soul || 0) + paid;
   R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; if (whole) t.wd[p] = 0; });
@@ -1170,7 +1184,7 @@ function reviveHim(S, label) {
   syncF(t);
   S.acc.revived = (S.acc.revived || 0) + 1;
   S.care = 'revived'; S.offer = false;
-  S.careText = 'You come to as your companions finish the fight. ' + (paid ? 'Esheva gives of her own soul (' + paid + ' soul point' + (paid > 1 ? 's' : '') + ', a full revive): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (whole ? ', every wound healed.' : '; your wounds remain.') + ' Her soul points: ' + E.soul + ' of ' + E.soulMax + ' (the first 2 cost her nothing in a fight).'
+  S.careText = 'You come to as your companions finish the fight. ' + (paid ? 'Her spirit is at half or less (' + E.spirit + ' of ' + E.max + '), so Esheva gives of her own soul (' + paid + ' soul point' + (paid > 1 ? 's' : '') + ', a full revive): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (whole ? ', every wound healed.' : '; your wounds remain.') + ' Her soul points: ' + E.soul + ' of ' + E.soulMax + ' (the first 2 cost her nothing in a fight).'
                  : 'Esheva has no soul left to give; she binds you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.');
   L(S, 'sys', S.careText + ' (' + label + ')');
 }
@@ -1226,6 +1240,10 @@ function startFight(S, scen, foes) {
   S.trav.rogue_used = false;
   S.f0 = S.acc.fled;
   S.choiceTarget = null;
+  if (S.o.ward && S.esheva) {
+    if (eshevaSpend(S, S.R.esheva.wardCost)) L(S, 'sys', 'Esheva lays her ward on you (a level 1 blessing, 1 spirit). Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.');
+    else { S.o.ward = false; L(S, 'sys', 'Esheva has no spirit left for her ward.'); }
+  }
   S.fs = { hp0: S.trav.blood, w0: S.trav.w.slice(), bh0: S.acc.bleed_hp, bs0: S.acc.bleed_t, bleed0: S.trav.bleed > 0 };
   beginRound(S);
   settle(S);
@@ -1277,6 +1295,7 @@ function settle(S) {
   if (res === 'rescued') {
     S.acc.rescues = (S.acc.rescues || 0) + 1;
     L(S, 'bad', 'The rescue fires: you go down, and your companions take the fight.');
+    if (S.esheva && eshevaSpend(S, S.R.esheva.preserve)) { S.trav.bl = zeroPlaces(); S.trav.bpg = zeroPlaces(); syncF(S.trav); L(S, 'sys', 'Esheva casts Preservation (level 1, 1 spirit): your bleeding stops and you are held from death while the fight goes on. Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.'); }
     if (S.pi < S.plan.length - 1) { S.phase = 'between'; reviveHim(S, S.stage + ' to ' + S.plan[S.pi + 1]); return; }
   }
   if (S.pi === S.plan.length - 1 && S.acc.rescues && res === 'rescued' && S.plan.length > 1) {
@@ -1684,7 +1703,6 @@ function actionDefs(S) {
     if (ons.length && !(tg && S.lb.on.includes(tg.id))) gname = highest(ons).name + ' (the guard on you)';
   }
   list.push({ key: 'G', label: 'Guard', sub: '+' + R.guardDef + ' defense against ' + gname + ' only; attack ' + sgn(R.guardAtk) });
-  if (!o.tavern) list.push({ key: 'N', label: 'Bind the wound', sub: 'no attack; stops the worst bleeding place (heavy bleeding needs two Binds)' });
   if (o.can_break) list.push({ key: 'B', label: 'Block', sub: 'give up your attack to hold a Breaking guard' });
   if (S.cls === 'Rogue' || S.cls === 'Devotee') list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? 'clear shock and wounds; next Guard +' + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
   if (o.pickup || t.swordDown || t.prone) list.push({ key: 'W', label: t.prone ? 'Get up' : 'Take the sword', sub: t.prone ? 'no attack; you are prone, defense -2 until you are up' : 'no attack this round; you count as Guarding' });
