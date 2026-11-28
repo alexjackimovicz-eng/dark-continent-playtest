@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prologue Combat Playtest</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -312,6 +312,8 @@ const GRADES = ['glancing', 'light', 'heavy', 'disabling'];
 const ACT_NAME = { S: 'Strike', P: 'Press', G: 'Guard', B: 'Block', L: 'Slip', T: 'Steadying', N: 'Bind', Q: 'Strike an engaged guard', D: 'Sleeping draught', W: 'Take the sword' };
 const INTENT_NAME = { A: 'All in', W: 'Wary', B: 'Breaking' };
 const INTENT_TEXT = { A: 'he is winding up for a big swing', W: 'he is hanging back, watching your blade', B: 'his eyes keep going to the door' };
+// in a fistfight there is no blade to watch (ChatGPT replay, 27 November)
+function intentText(S, i) { return (S.o && S.o.tavern && i === 'W') ? 'he is hanging back, watching your hands' : INTENT_TEXT[i]; }
 const SCENES = {
   S1a: 'The tavern brawl with Mazhir (S1a)',
   S2b: 'The cross-passage and the dropped sword (S2b)',
@@ -592,8 +594,8 @@ function doAttack(S, a, d, r, free) {
           a.bound_round = r + 1;
           txt += ': your guard holds. The Warrior binds his blade (' + a.name + ' attacks at ' + sgn(R.bindAtk) + ' next round); no opening, since the two do not stack.';
         } else {
-          d.opening = true;
-          txt += ': your guard holds. The opening is yours (+' + R.opening + ').';
+          d.opening = true; d.opening_r = r;
+          txt += ': your guard holds. The opening is yours (+' + R.opening + '), until the end of next round.';
         }
       }
     } else if (!youA) txt += '.';
@@ -772,7 +774,7 @@ function beginRound(S) {
   S.pre.names = order.map(f => f.name);
   L(S, 'sys', 'Initiative: ' + raw.slice().sort((x, y) => x.idx - y.idx).map(x => x.f.name + ' ' + x.v + '+' + x.f.init + '=' + x.tot).join('; ') +
     '. Order: ' + S.pre.names.join(', ') + (scoutFirst ? " (the Scout's step: you strike first against a Breaking guard)" : '') + '.');
-  read.forEach(x => L(S, 'read', 'Read: ' + foeById(S, x.id).name + ', ' + INTENT_TEXT[x.intent] + ' (' + INTENT_NAME[x.intent] + ').'));
+  read.forEach(x => L(S, 'read', 'Read: ' + foeById(S, x.id).name + ', ' + intentText(S, x.intent) + ' (' + INTENT_NAME[x.intent] + ').'));
   if (lb.join.length) L(S, 'read', 'Tell: ' + lb.join.map(id => 'the one on ' + rescuerOf(S, foeById(S, id))).join('; ') + ' is looking your way.');
 }
 
@@ -1094,8 +1096,10 @@ function endRound(S, n_on) {
   acc.rounds++;
   if (o.clock && o.scene === 'S5' && r === R.hurtRound && !st.result) {
     acc.hurt = 1;
-    L(S, 'bad', 'The clock: the fight is still going at the end of round ' + R.hurtRound + ', and a companion at the arch is hurt.');
+    S.hurtName = ['Dhaurek', 'Nurai', 'Tovi'][Math.abs(S.seed0 || 0) % 3];
+    L(S, 'bad', 'The clock: the fight is still going at the end of round ' + R.hurtRound + ', and ' + S.hurtName + ', holding the arch, is cut and falls back.');
   }
+  if (trav.opening && trav.opening_r !== undefined && r >= trav.opening_r + 1) { trav.opening = false; if (!st.result) L(S, 'sys', 'The opening closes: it lasts only to the end of the round after it was earned (D-175).'); }
   if (st.landed === 0 && !S.busy && S.pre && S.pre.order.length) L(S, 'sys', 'No blow landed: an empty round.');
   if (S.picked) { trav.scramble = false; trav.action = 'S'; }
   if (o.pickup && r === 1) { trav.bare = false; trav.scramble = false; trav.action = 'S'; }
@@ -1113,13 +1117,14 @@ function newScene(S) {
   t.prone = false;
 }
 function careFloor(R, t) { return Math.floor((R.careNum * t.maxb + R.careDen - 1) / R.careDen); }
+// D-175: serious hurts (a fifth or more lost, or any bleeding, or a heavy wound) she tends unasked; judged separately
 function careObliged(S) {
   const R = S.R, t = S.trav;
-  return (t.maxb - t.blood) * R.careLossDen >= t.maxb * R.careLossNum || t.bleed > 0;
+  return (t.maxb - t.blood) * R.careLossDen >= t.maxb * R.careLossNum || t.bleed > 0 || t.w[1] + t.w[2] > 0;
 }
 // she tends him: bleeding stops, each wound drops a rank (a light wound clears), HP to at least 90 percent
-function tendHim(S, label, unasked) {
-  const R = S.R, t = S.trav, floor = careFloor(R, t), before = t.blood, wasBleeding = t.bleed > 0;
+function tendHim(S, label, unasked, full) {
+  const R = S.R, t = S.trav, floor = full ? t.maxb : careFloor(R, t), before = t.blood, wasBleeding = t.bleed > 0;
   const hadWounds = t.w[0] + t.w[1] + t.w[2] > 0;
   t.blood = Math.max(t.blood, floor);
   R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; t.wd[p] = Math.max(0, t.wd[p] - 1); });
@@ -1130,7 +1135,7 @@ function tendHim(S, label, unasked) {
   const parts = [];
   if (wasBleeding) parts.push('the bleeding is stopped');
   if (hadWounds) parts.push('each wound is lowered a rank');
-  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (at least ' + floor + ')');
+  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (full ? '' : ' (at least ' + floor + ')'));
   S.careText = 'Esheva tends you' + (unasked ? ' unasked' : '') + ': ' + parts.join('; ') + '.';
   L(S, 'sys', 'Esheva tends you' + (unasked ? ' unasked' : '') + ' (' + label + '): ' + parts.join('; ') + '.');
 }
@@ -1138,14 +1143,17 @@ function careVisit(S, label) {
   newScene(S);
   S.careLabel = label; S.careText = ''; S.offer = false; S.care = null; S.acc.care_n++;
   const t = S.trav;
-  if (t.blood >= t.maxb && t.w[0] + t.w[1] + t.w[2] === 0 && !t.bleed) { S.care = null; S.acc.care_n--; }   // nothing to tend: no offer, nothing logged
-  else if (careObliged(S)) { S.care = 'obliged'; tendHim(S, label, true); }
-  else { S.offer = true; S.care = 'offer'; }
+  if (t.blood >= t.maxb && t.w[0] + t.w[1] + t.w[2] === 0 && !t.bleed) { S.care = null; S.acc.care_n--; }   // unhurt: she says nothing (D-165)
+  else if (careObliged(S)) { S.care = 'obliged'; tendHim(S, label, true, false); }
+  else {   // minor or substantial: she asks, and a yes heals those small hurts fully (D-175)
+    S.offer = true; S.care = 'offer';
+    S.careTier = ((t.maxb - t.blood) * 10 >= t.maxb || t.w[0] > 0) ? 'substantial' : 'minor';
+  }
 }
 function answerOffer(S, accept) {
   if (!S.offer) return;
   S.offer = false;
-  if (accept) { S.care = 'accepted'; tendHim(S, S.careLabel, false); }
+  if (accept) { S.care = 'accepted'; tendHim(S, S.careLabel, false, true); }
   else { S.care = 'declined'; S.careText = 'You declined: HP stays ' + S.trav.blood + ' of ' + S.trav.maxb + '.'; }
 }
 
@@ -1242,7 +1250,7 @@ function continueChain(S) {
 }
 
 function newGame(R, scene, cls, seed, nolog) {
-  const S = { R: clone(R), scene: scene, cls: cls, rng: seed | 0, log: [], acc: newAcc(), plan: PLANS[scene], pi: 0, sub: 0, stage: null,
+  const S = { R: clone(R), scene: scene, cls: cls, rng: seed | 0, seed0: seed | 0, log: [], acc: newAcc(), plan: PLANS[scene], pi: 0, sub: 0, stage: null,
               phase: 'choose', outcome: null, nolog: !!nolog, acts: {}, choiceTarget: null, readIds: [], pre: null, f0: 0,
               offer: false, care: null, careText: '', careLabel: '', sum: null, sumCarry: null, fs: null };
   S.trav = makeTrav(S.R, cls, scene === 'S1a' || S.plan[0] === 'S2b');
@@ -1456,15 +1464,13 @@ function travCard(S) {
   if (t.prone) chips.appendChild(chip('Prone: defense -2, next action getting up', 'bad'));
   if (t.swordDown) chips.appendChild(chip('Sword on the floor: next action picks it up', 'bad'));
   if (t.scramble) chips.appendChild(chip('Scrambling for the sword (counts as Guarding)', 'good'));
-  else if (S.phase === 'choose' && t.action === 'G' && t.guarded !== null && foeById(S, t.guarded)) chips.appendChild(chip('Guarding ' + foeById(S, t.guarded).name, 'good'));
-  else if (S.phase === 'choose' && t.action === 'P') {
-    const pw = t.pressWary || [];
-    chips.appendChild(chip(pw.length ? 'Pressing: no penalty against ' + pw.join(' and ') + ' (read Wary); ' + sgn(S.R.pressDef) + ' against others' : 'Pressing: defense ' + sgn(S.R.pressDef), 'bad'));
-  }
+  else if (S.phase === 'choose' && S.r > 0 && t.action === 'G' && t.guarded !== null && foeById(S, t.guarded) && !foeById(S, t.guarded).out) chips.appendChild(chip('Last round you guarded ' + foeById(S, t.guarded).name + '; choose again', ''));
+  else if (S.phase === 'choose' && S.r > 0 && t.action === 'P' && S.foes.some(f => !f.out)) chips.appendChild(chip('Last round you pressed; choose again', ''));
   if (t.def_extra) chips.appendChild(chip('Steadied Guard +' + t.def_extra, 'good'));
   if (t.steady_guard) chips.appendChild(chip('Next Guard +' + S.R.steadyGuard, 'good'));
   if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
+  if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt at the arch', 'bad'));
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: automatic after a Guard against All in', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
@@ -1553,7 +1559,7 @@ function bannerFill(S, b) {
   if (S.phase === 'between') {
     const t = S.trav;
     const rl = {
-      offer: 'Scene won. Esheva offers to tend you.',
+      offer: S.careTier === 'substantial' ? 'Scene won. Esheva comes to you, frowning at the cut: "Let me see to that."' : 'Scene won. Esheva catches your eye: "Are you all right?"',
       obliged: 'Scene won. ' + S.careText,
       accepted: 'Scene won. ' + S.careText,
       declined: 'Scene won. ' + S.careText
@@ -1561,7 +1567,7 @@ function bannerFill(S, b) {
     b.appendChild(h('div', 'readline good', rl));
     if (S.sum) b.appendChild(h('div', 'readsub', S.sum));
     if (S.offer) {
-      b.appendChild(h('div', 'readsub', (t.maxb - t.blood ? 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP' : 'You are at full HP but wounded') + ' and are not bleeding. If you accept, each wound is lowered a rank' + (t.blood < careFloor(S.R, t) ? ' and you rise to at least ' + careFloor(S.R, t) + ' HP' : '') + '.'));
+      b.appendChild(h('div', 'readsub', (t.maxb - t.blood ? 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP' : 'You are at full HP but wounded') + ' and are not bleeding. If you accept, she heals these small hurts fully: light wounds close and you return to ' + t.maxb + ' HP.'));
       const row = h('div', 'rowline');
       const yes = h('button', 'btn primary', 'Accept');
       yes.type = 'button'; yes.id = 'offerYes';
@@ -1583,13 +1589,13 @@ function bannerFill(S, b) {
   const rl = h('div', 'readline');
   if (rd) {
     rl.appendChild(h('span', 'readlbl', 'Read: '));
-    rl.appendChild(document.createTextNode(foeById(S, rd.id).name + ', ' + INTENT_TEXT[rd.intent] + '.'));
+    rl.appendChild(document.createTextNode(foeById(S, rd.id).name + ', ' + intentText(S, rd.intent) + '.'));
     if (rd.intent === 'B') rl.classList.add('bad');
   } else rl.textContent = tgt ? 'You cannot read ' + tgt.name + ' this round.' : '';
   b.appendChild(rl);
   pre.read.filter(x => !tgt || x.id !== tgt.id).forEach(x => {
     const g = foeById(S, x.id);
-    b.appendChild(h('div', 'warn', 'Warning from a rescuer about ' + g.name + ': ' + INTENT_TEXT[x.intent] + ' (' + INTENT_NAME[x.intent] + ').'));
+    b.appendChild(h('div', 'warn', 'Warning from a rescuer about ' + g.name + ': ' + intentText(S, x.intent) + ' (' + INTENT_NAME[x.intent] + ').'));
   });
   if (pre.tell && pre.tell.length) {
     pre.tell.forEach(id => {
@@ -1846,7 +1852,7 @@ function renderStatus() {
   else add('Your HP', S.trav.blood + ' of ' + S.trav.maxb + ' (HP lost to blows and bleeding: ' + S.acc.dmg_taken + ')');
   add('Blows landed', 'by you ' + S.acc.tland + ' of ' + S.acc.tatk + '; on you ' + S.acc.gland + ' of ' + S.acc.gatk + (S.acc.ward ? ' (the ward turned one aside)' : ''));
   if (S.o && S.o.lobby || S.acc.reinf || S.acc.hurt) {
-    add('Clock, round ' + S.R.hurtRound, S.acc.hurt ? 'a companion is hurt' : (S.stage === 'S5' && S.r > S.R.hurtRound ? 'not triggered' : 'not yet'));
+    add('Clock, round ' + S.R.hurtRound, S.acc.hurt ? (S.hurtName || 'a companion') + ' is hurt' : (S.stage === 'S5' && S.r > S.R.hurtRound ? 'not triggered' : 'not yet'));
     add('Clock, round ' + S.R.reinforceRound, S.acc.reinf ? 'a reinforcement guard joined' : (S.stage === 'S5' && S.r > S.R.reinforceRound ? 'not triggered' : 'not yet'));
     add('Break-offs', String(S.acc.brk_off));
   }
