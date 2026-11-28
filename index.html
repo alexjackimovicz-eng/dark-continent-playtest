@@ -88,6 +88,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#3fb6a0;flex:none}
 .readline.good{color:var(--verd)}
 .readlbl{font-family:"Alegreya SC",Georgia,serif;color:var(--verd);font-weight:700}
 .readsub,.shout,.tell{font-size:16px;color:var(--muted)}
+.warn{font-size:14.5px;line-height:1.3;font-style:italic;color:var(--muted);margin-top:-4px}
+.kd{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0}
+.kdb{width:22px;height:22px;border:1.5px solid var(--bone);border-radius:4px;background:rgba(236,228,212,.1)}
+.kdb.on{background:var(--blood);border-color:var(--blood)}
 .shout{font-style:italic;color:var(--bone)}
 .tell{border-left:3px solid var(--blood);padding-left:10px;color:var(--bone)}
 .order{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;font-size:15px}
@@ -233,7 +237,7 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
             <button class="btn primary" id="newBtn2" type="button">New fight</button>
           </div>
         </details>
-        <p class="small">All numbers are test stand-ins from simulation v14.</p>
+        <p class="small">All numbers are test stand-ins from simulation v16.</p>
       </section>
     </aside>
   </div>
@@ -241,9 +245,9 @@ details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;f
 <script>
 {
 // ==== ENGINE START (no DOM below this line until ENGINE END) ====
-/* All the numbers. Names follow prologue_sim_v13.py (v12 variant C, guard defense 10, hit locations). All numbers are test stand-ins. */
+/* All the numbers. Names follow prologue_sim_v16.py, cell 3 (P=1, O=1, A=0, H=1, guard attack 7, the bare-hands fix); the tavern brawl has its own knockdown layer (D-174). All numbers are test stand-ins. */
 const RULES = {
-  // dice: a pool of n notches is n div 3 dice plus n mod 3 flat (8 notches = 2D+2)
+  // dice: a pool of n notches is n div 3 dice plus n mod 3 flat (7 notches = 2D+1)
   minPool: 3,                       // MIN_POOL: no attack roll below 1D
   tierHp: [1, 2, 3],                // v11 tier: fixed HP damage by result: glancing 1, light 2, heavy 3 (the heavy blow is a dial in the sim); disabling takes the target out
   bareHp: 1,                        // bare hands, -1 HP per blow (minimum 0), and no bleeding
@@ -257,6 +261,11 @@ const RULES = {
   travSev: false,                   // dial: the traveler can suffer severe trauma by escalation (R80); off by the creator's ruling for the prologue (D-171)
   thr: [3, 6, 14],                  // lowest margin of light, heavy, disabling (t1, t2, t3)
   thrGuard3: 17,                    // v14: the disabling threshold for blows against guards and Mazhir (t3_guard); the traveler's stays 14
+  heavyFlat: true,                  // v16 H=1: a heavy wound is -2 flat on the attack per heavy wound (up to -4), replacing -1D, for guards and the traveler
+  postureEarly: true,               // v16 P=1: the traveler chooses at the start of the round; his posture's defense effect applies to every attack that round
+  openOnlyAllIn: true,              // v16 O=1: the opening and the Warrior's bind are earned only when the guard who missed the Guarding traveler showed All in that round
+  bareNoSever: true,                // v15 fix: a bare-handed blow never escalates to severe trauma, never severs, never drops a weapon
+  brawl: { travBoxes: 5, mazBoxes: 7, boxes: [1, 2, 3] },   // D-174: S1a only. Knockdown track of N boxes each (dials); glancing fills 1, light 2, heavy 3 (and staggers: -2 next attack). No HP, wounds, bleeding or places.
   ceilingGrade: 2,                  // CEILING_GRADE (M9): a blow against the traveler tops out at heavy, so no single blow from full takes him out
   bonusCap: 4,                      // BONUS_CAP: blessing + flank + surprise + opening + draught + slip, cap on one traveler attack
   // actions (notches on the attack pool, flat on defense)
@@ -288,7 +297,7 @@ const RULES = {
   careNum: 9, careDen: 10,          // the cleric's care between scenes: HP to at least 90 percent
   careLossNum: 1, careLossDen: 5,   // she tends him unasked when he has lost 20 percent or more of his HP, or is bleeding
   // fighters
-  guard:  { attack: 8,  defense: 8, hp: 6,  armor: 1, init: 1 },
+  guard:  { attack: 7,  defense: 8, hp: 6,  armor: 1, init: 1 },   // attack 7 notches = 2D+1 (v16 cell 3)
   mazhir: { attack: 11, defense: 4,  hp: 16, armor: 0, init: 2 },
   hpMod: 2,                         // D-166: attribute and race modifiers are not yet set: +2 for every class (stand-in)
   classes: {                        // hp is the level 1 base; the modifier is added
@@ -365,7 +374,7 @@ function rollPlace(S) {
 function mkFighter(o) {
   return Object.assign({
     id: 0, name: '', side: 'G', cls: null, skill: 0, bdef: 0, blood: 0, maxb: 0, armor: 0, init: 0, bare: false, rogue: false, maz: false,
-    shock: 0, heavy: 0, bleed: 0, bound: false, w: [0, 0, 0], wd: zeroPlaces(), bl: zeroPlaces(), bpg: zeroPlaces(), bnd: zeroFlags(), swordDown: false, prone: false, acted_r: 0, forfeit_r: 0, out: false, distracted: false, surprised: false, hit_round: null, rogue_used: false, action: 'S',
+    shock: 0, heavy: 0, kd: 0, kdMax: 0, bleed: 0, bound: false, w: [0, 0, 0], wd: zeroPlaces(), bl: zeroPlaces(), bpg: zeroPlaces(), bnd: zeroFlags(), swordDown: false, prone: false, acted_r: 0, forfeit_r: 0, out: false, distracted: false, surprised: false, hit_round: null, rogue_used: false, action: 'S',
     opening: false, soul_spent: false, hvy_n: 0, sleep_until: 0, scramble: false, draught_used: false, intent: null, leaving: false,
     blocked: false, fled: false, bound_round: 0, slip_pen: false, slip_used: false, steady_used: false, slip_bonus: false,
     steady_guard: false, def_extra: 0, interrupted: false, callout: false, callout_used: false, guarded: null, g_run: 0, ward_used: false
@@ -374,7 +383,7 @@ function mkFighter(o) {
 function makeTrav(R, cls, bare) {
   const c = R.classes[cls];
   const hp = Math.max(1, c.hp + R.hpMod);
-  return mkFighter({ id: -1, name: 'You', side: 'T', cls: cls, skill: c.weapon, bdef: c.defense, blood: hp, maxb: hp, armor: 0, init: c.init, bare: !!bare, rogue: cls === 'Rogue' });
+  return mkFighter({ id: -1, name: 'You', side: 'T', cls: cls, skill: c.weapon, bdef: c.defense, blood: hp, maxb: hp, armor: 0, init: c.init, bare: !!bare, rogue: cls === 'Rogue', kdMax: R.brawl.travBoxes });
 }
 function makeGuard(R, k) {
   const g = R.guard;
@@ -382,7 +391,7 @@ function makeGuard(R, k) {
 }
 function makeMaz(R) {
   const m = R.mazhir;
-  return mkFighter({ name: 'Mazhir', side: 'G', skill: m.attack, bdef: m.defense, blood: m.hp, maxb: m.hp, armor: m.armor, init: m.init, bare: true, maz: true });
+  return mkFighter({ name: 'Mazhir', side: 'G', skill: m.attack, bdef: m.defense, blood: m.hp, maxb: m.hp, armor: m.armor, init: m.init, bare: true, maz: true, kdMax: R.brawl.mazBoxes });
 }
 function newAcc() {
   return { rounds: 0, tatk: 0, tland: 0, gatk: 0, gland: 0, dmg_taken: 0, fled: 0, runner: 0, seized: 0, reinf: 0, hurt: 0, ward: 0,
@@ -437,7 +446,7 @@ function applyHit(S, d, aBare, g, r, loc) {
     if (g === 0 || g === 1) d.shock = g === 0 ? R.shockGlance : R.shockLight;
     else d.heavy = Math.min(2, d.heavy + 1);
     if (g >= 1) {
-      if (wb >= 2 && (d.side !== 'T' || R.travSev)) {
+      if (wb >= 2 && !(R.bareNoSever && aBare) && (d.side !== 'T' || R.travSev)) {
         // R80: a further wound to a place that already has a heavy wound is severe trauma, with heavy bleeding there
         d.wd[loc] = 3;
         if (!aBare) { d.bl[loc] = 2; info.newBleed = true; }
@@ -464,6 +473,29 @@ function applyHit(S, d, aBare, g, r, loc) {
   return [lost, null, info];
 }
 
+// the tavern brawl's own damage layer (D-174): boxes on a knockdown track, no HP, wounds, bleeding or places
+function brawlHit(S, a, d, g, capped, youA, verb, dice) {
+  const R = S.R, st = S.st, acc = S.acc;
+  const boxes = R.brawl.boxes[g];
+  d.kd = Math.min(d.kdMax, d.kd + boxes);
+  d.shock = g === 0 ? R.shockGlance : R.shockLight;     // glancing -1, light -2, heavy staggers: -2, on his next attack only
+  acc[(d === S.trav ? 'tw' : 'gw') + g]++;
+  const down = d.kd >= d.kdMax;
+  if (down) d.out = true;
+  const whose = d === S.trav ? 'your' : 'his';
+  let txt = (youA ? 'You ' + verb + ' ' + d.name + ': ' : a.name + ' hits you: ') + GRADES[g] + ' blow' + (capped ? ' (a disabling blow counts as heavy)' : '') + ', ' + boxes + (boxes === 1 ? ' box' : ' boxes') + ' filled (' + d.kd + ' of ' + d.kdMax + ')';
+  txt += g === 2 ? '; ' + (d === S.trav ? 'you are staggered' : d.name + ' is staggered') + ': -2 to ' + whose + ' next attack' : '; shock -' + d.shock + ' to ' + whose + ' next attack';
+  if (down) txt += '. ' + (d === S.trav ? 'You are knocked down' : d.name + ' is knocked down');
+  txt += '.';
+  L(S, youA ? 'hit' : 'dmg', txt, dice);
+  if (d === S.trav) {
+    if (down) { st.result = 'loss'; return true; }
+    return false;
+  }
+  if (S.foes.every(f => f.out)) { st.result = 'win'; return true; }
+  return false;
+}
+
 // one attack of a on d. Returns true when the round's attacks must stop.
 function doAttack(S, a, d, r, free) {
   const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, lb = S.lb, acc = S.acc;
@@ -479,7 +511,11 @@ function doAttack(S, a, d, r, free) {
   if (a.bare) { pen -= 3; notes.push('bare hands -1D'); }
   let shockFlat = 0;
   if (a.shock) { shockFlat = a.shock; a.shock = 0; notes.push('shock -' + shockFlat + ' flat'); }
-  if (a.heavy) { pen -= 3 * a.heavy; notes.push('heavy wound -' + a.heavy + 'D'); }
+  let heavyFlat = 0;
+  if (a.heavy) {
+    if (R.heavyFlat) { heavyFlat = 2 * a.heavy; notes.push('heavy wound -' + heavyFlat + ' flat'); }
+    else { pen -= 3 * a.heavy; notes.push('heavy wound -' + a.heavy + 'D'); }
+  }
   if (a === trav && a.rogue && !a.rogue_used) {
     if (d.surprised || isFlanked(S, d)) { pen += R.rogueFlankDie; notes.push('rogue +1D'); }
   }
@@ -487,7 +523,7 @@ function doAttack(S, a, d, r, free) {
   let nAtt = a.skill + pen;
   if (nAtt < R.minPool) { nAtt = R.minPool; notes.push('floor 1D'); }
   const rr = rollN(S, nAtt), baseRoll = rr[0], ds = rr[1];
-  let flat = -shockFlat, dmod = 0;
+  let flat = -shockFlat - heavyFlat, dmod = 0;
   const dnotes = [];
   if (d === trav) {
     let amDef = d.action === 'P' ? R.pressDef : d.action === 'G' ? R.guardDef : 0;
@@ -543,7 +579,9 @@ function doAttack(S, a, d, r, free) {
     if (youA) txt = 'You ' + verb + ' ' + d.name + ' and miss.';
     else txt = a.name + ' swings and misses';
     if (guarding && !youA) {
-      if (a.id !== d.guarded) {
+      if (R.openOnlyAllIn && a.intent !== 'A') {
+        txt += ': your guard holds, but ' + a.name + ' was ' + INTENT_NAME[a.intent] + ', not All in: his careful swing earns nothing.';
+      } else if (a.id !== d.guarded) {
         const gf = foeById(S, d.guarded);
         txt += ': you are guarding against ' + (gf ? gf.name : 'no one') + ', not ' + a.name + ', so nothing is earned.';
       } else {
@@ -572,6 +610,7 @@ function doAttack(S, a, d, r, free) {
   st.landed++;
   if (youA && !free && d.intent === 'B' && (a.action === 'S' || a.action === 'P')) d.interrupted = true;
   if (youA) acc.tland++; else acc.gland++;
+  if (o.tavern) return brawlHit(S, a, d, g, capped, youA, verb, dice);
   const before = d.blood;
   const loc = rollPlace(S);
   const hv = applyHit(S, d, a.bare, g, r, loc);
@@ -581,10 +620,6 @@ function doAttack(S, a, d, r, free) {
   if (loc === 'neck' && info.newBleed && !info.esc) acc[d === trav ? 'neck_t' : 'neck_g']++;
   if (o.lobby && youA && d.side === 'G' && !d.out && !lb.on.includes(d.id)) lb.pending.push(d.id);
   if (!youA) acc.dmg_taken += lost;
-  if (o.knock && g >= 2) {
-    d.hvy_n++;
-    if (d.hvy_n >= 2 || before * 2 < d.maxb) d.out = true;
-  }
   // narration: the place is named for every landed blow
   const blow = GRADES[g] + ' blow to the ' + loc;
   let txt;
@@ -593,7 +628,7 @@ function doAttack(S, a, d, r, free) {
   const whose = d === trav ? 'your' : 'his';
   if (g === 0) txt += '; shock -' + R.shockGlance + ' to ' + whose + ' next attack';
   else if (g === 1) txt += '; light wound; shock -' + R.shockLight + ' to ' + whose + ' next attack';
-  else if (g === 2) txt += '; heavy wound, -' + d.heavy + 'D to ' + whose + ' attacks while it lasts';
+  else if (g === 2) txt += '; heavy wound, ' + (R.heavyFlat ? '-' + 2 * d.heavy + ' flat' : '-' + d.heavy + 'D') + ' to ' + whose + ' attacks while it lasts';
   else txt += '; severe trauma';
   if (g === 2 && !a.bare && !d.out && !info.esc) txt += '; light bleeding at the ' + loc;
   if (info.roll !== null) txt += ' (blade cut, d6 ' + info.roll + (info.newBleed ? ': light bleeding starts at the ' + loc + ')' : ': no bleeding)');
@@ -647,6 +682,7 @@ function beginRound(S) {
   const r = S.r;
   L(S, 'round', 'Round ' + r, '');
   st.landed = 0;
+  S.busy = false;
   S.readIds = [];
   S.pre = null;
   S.picked = false;
@@ -871,6 +907,49 @@ function autoChoice(S) {
   return why('P', 'Read: he is Wary, so Press');
 }
 
+// the traveler's choice for the round: posture (Guard +2 against the guarded foe only, Press -2) is set here. With P=1 this runs at the start of the round, before any attack.
+function commitChoice(S, ch, targets, d) {
+  const R = S.R, o = S.o, trav = S.trav, lb = S.lb, r = S.r, lob = o.lobby;
+  if (ch.deferred) {
+    const ac = autoChoice(S);
+    ch.act = ac[0].act; ch.target = ac[0].target; ch.guardTarget = ac[0].guardTarget; ch.autoDraught = true;
+    L(S, 'sys', 'Auto-play: ' + ac[1] + '.');
+  }
+  if (ch.target !== null && foeById(S, ch.target) && !foeById(S, ch.target).out) d = foeById(S, ch.target);
+  let act = ch.act;
+  if (act === 'Q') {
+    act = 'S';
+    const eng = targets.filter(f => lob && !lb.on.includes(f.id) && f.sleep_until < r);
+    if (eng.length) d = lowest(eng, S);
+  }
+  if (act === 'W') act = 'S';
+  if (act === 'N' && !trav.bleed) act = 'S';
+  trav.action = act;
+  trav.guarded = null;
+  trav.pressWary = [];
+  if (act === 'G') {
+    const gt = (ch.guardTarget !== null && foeById(S, ch.guardTarget) && !foeById(S, ch.guardTarget).out) ? foeById(S, ch.guardTarget) : d;
+    trav.guarded = gt.id;
+    if (lob) {
+      const ons = lb.on.map(id => foeById(S, id)).filter(f => f && !f.out);
+      if (ons.length && !ons.some(f => f.id === trav.guarded)) trav.guarded = highest(ons).id;
+    }
+  }
+  trav.g_run = act === 'G' ? trav.g_run + 1 : 0;
+  trav.def_extra = 0;
+  let steadyNote = '';
+  if (act === 'G' && trav.steady_guard) { trav.def_extra = R.steadyGuard; trav.steady_guard = false; steadyNote = ' The steadying gives this Guard +' + R.steadyGuard + '.'; }
+  S.acts[act] = (S.acts[act] || 0) + 1;
+  if (act === 'G') {
+    const gf = foeById(S, trav.guarded);
+    L(S, 'you', 'You choose Guard against ' + (gf ? gf.name : 'the guard') + ' (+' + R.guardDef + ' defense against him only; your own attack is at ' + sgn(R.guardAtk) + ').' + steadyNote);
+  } else if (act === 'P') {
+    trav.pressWary = S.pre ? S.pre.read.filter(x => x.intent === 'W').map(x => foeById(S, x.id).name) : [];
+    L(S, 'you', 'You choose Press (+' + R.pressAtk + ' to hit; defense ' + sgn(R.pressDef) + (R.postureEarly ? ' from the start of the round' : '') + (trav.pressWary.length ? ', except against ' + trav.pressWary.join(' and ') + ', read Wary' : '') + ').');
+  }
+  return { act: act, d: d };
+}
+
 function resolveRound(S, choice) {
   const R = S.R, o = S.o, trav = S.trav, foes = S.foes, st = S.st, lb = S.lb, acc = S.acc, lob = o.lobby, r = S.r;
   const ch = startChoice(S, choice);
@@ -886,6 +965,11 @@ function resolveRound(S, choice) {
     }
   }
   const order = S.pre.order.map(x => x === 'T' ? trav : foeById(S, x));
+  let early = null;
+  if (R.postureEarly && !trav.out && trav.forfeit_r !== r && !trav.prone && !trav.swordDown && !(o.pickup && r === 1)) {
+    const tg0 = activeFoes(S);
+    if (tg0.length) early = commitChoice(S, ch, tg0, lowest(tg0, S));
+  }
   let n_on = 0;
   for (const a of order) {
     if (a.out) continue;
@@ -916,44 +1000,18 @@ function resolveRound(S, choice) {
         L(S, 'you', 'You spend the round picking up your sword: no attack, but you count as Guarding (defense +' + R.guardDef + ').');
         continue;
       }
-      if (ch.deferred) {
-        const ac = autoChoice(S);
-        ch.act = ac[0].act; ch.target = ac[0].target; ch.guardTarget = ac[0].guardTarget; ch.autoDraught = true;
-        L(S, 'sys', 'Auto-play: ' + ac[1] + '.');
-      }
-      if (ch.target !== null && foeById(S, ch.target) && !foeById(S, ch.target).out) d = foeById(S, ch.target);
-      let act = ch.act;
-      if (act === 'Q') {
-        act = 'S';
-        const eng = targets.filter(f => lob && !lb.on.includes(f.id) && f.sleep_until < r);
-        if (eng.length) d = lowest(eng, S);
-      }
-      if (act === 'W') act = 'S';
-      if (act === 'N' && !trav.bleed) act = 'S';
-      trav.action = act;
-      trav.guarded = null;
-      if (act === 'G') {
-        let gt = (ch.guardTarget !== null && foeById(S, ch.guardTarget) && !foeById(S, ch.guardTarget).out) ? foeById(S, ch.guardTarget) : d;
-        trav.guarded = gt.id;
-        if (lob) {
-          const ons = lb.on.map(id => foeById(S, id)).filter(f => f && !f.out);
-          if (ons.length && !ons.some(f => f.id === trav.guarded)) trav.guarded = highest(ons).id;
-        }
-      }
-      trav.g_run = act === 'G' ? trav.g_run + 1 : 0;
-      trav.def_extra = 0;
-      let steadyNote = '';
-      if (act === 'G' && trav.steady_guard) { trav.def_extra = R.steadyGuard; trav.steady_guard = false; steadyNote = ' The steadying gives this Guard +' + R.steadyGuard + '.'; }
-      S.acts[act] = (S.acts[act] || 0) + 1;
-      if (act === 'G') {
-        const gf = foeById(S, trav.guarded);
-        L(S, 'you', 'You choose Guard against ' + (gf ? gf.name : 'the guard') + ' (+' + R.guardDef + ' defense against him only; your own attack is at ' + sgn(R.guardAtk) + ').' + steadyNote);
-      } else if (act === 'S' || act === 'P') {
-        // narrated by the attack itself
+      let act;
+      if (early) {
+        act = early.act;
+        d = early.d.out ? lowest(targets, S) : early.d;
+        if (act === 'G' && (trav.guarded === null || !foeById(S, trav.guarded) || foeById(S, trav.guarded).out)) trav.guarded = d.id;
+      } else {
+        const cm = commitChoice(S, ch, targets, d);
+        act = cm.act; d = cm.d;
       }
       if (act === 'B' || act === 'L' || act === 'T' || act === 'N') {
         if (act === 'N') {
-          acc.binds++;
+          acc.binds++; S.busy = true;
           // one Bind stops light bleeding at one place (the costliest first); heavy bleeding at a place takes two
           let wp = null;
           R.places.forEach(p => { if (trav.bl[p] && (wp === null || (trav.bl[p] + (p === 'neck' ? R.neckExtra : 0)) > (trav.bl[wp] + (wp === 'neck' ? R.neckExtra : 0)) ||
@@ -967,14 +1025,14 @@ function resolveRound(S, choice) {
               (was === 2 && trav.bl[wp] === 2 ? ' (one more Bind needed)' : '') + '.');
           }
         } else if (act === 'B') {
-          acc.blocks++;
+          acc.blocks++; S.busy = true;
           if (d.intent === 'B') d.blocked = true;
           L(S, 'you', 'You give up your attack and step into ' + d.name + "'s way: he cannot leave this round.");
         } else if (act === 'L') {
-          trav.slip_used = true; d.slip_pen = true; trav.slip_bonus = true;
+          trav.slip_used = true; d.slip_pen = true; trav.slip_bonus = true; S.busy = true;
           L(S, 'you', 'You slip out of the line: ' + d.name + "'s next attack is at " + sgn(R.slipFoeAtk) + "; your next strike gets +" + R.slipHit + ' to hit.');
         } else {
-          trav.steady_used = true; trav.shock = 0; trav.heavy = 0; trav.steady_guard = true;
+          trav.steady_used = true; trav.shock = 0; trav.heavy = 0; trav.steady_guard = true; S.busy = true;
           L(S, 'you', "You steady yourself: shock and the heavy wound's penalty are cleared; your next Guard gets +" + R.steadyGuard + '.');
         }
         continue;
@@ -986,7 +1044,7 @@ function resolveRound(S, choice) {
           const tg = ch.draught && ch.target !== null && foeById(S, ch.target) && foeById(S, ch.target).sleep_until < r && !foeById(S, ch.target).out ? foeById(S, ch.target) : lowest(awakeT, S);
           const dur = (d6(S) - 1) % R.draughtDie + 1;
           tg.sleep_until = r + dur;
-          trav.draught_used = true; acc.draughts++;
+          trav.draught_used = true; acc.draughts++; S.busy = true;
           L(S, 'good', 'You use the sleeping draught instead of attacking: ' + tg.name + ' is senseless for ' + dur + ' more round(s) (1D' + R.draughtDie + '), defense ' + R.sleepDef + ', attacks on him +' + R.draughtBonus + '.');
           continue;
         }
@@ -1022,7 +1080,7 @@ function endRound(S, n_on) {
         const lv = f.bl[p];
         if (!lv || f.out) return;
         const bl = Math.min(lv + (p === 'neck' ? R.neckExtra : 0), f.blood);
-        f.blood -= bl;
+        f.blood -= bl; S.busy = true;
         if (f === trav) { acc.dmg_taken += bl; acc.bleed_hp += bl; }
         if (f.blood <= 0) { f.out = true; if (f !== trav) acc.gbleed_out++; }
         L(S, f === trav ? 'dmg' : 'hit', 'Bleeding at the ' + p + ': ' + (f === trav ? 'you lose ' : f.name + ' loses ') + bl + ' HP, ' + f.blood + ' left' +
@@ -1038,7 +1096,7 @@ function endRound(S, n_on) {
     acc.hurt = 1;
     L(S, 'bad', 'The clock: the fight is still going at the end of round ' + R.hurtRound + ', and a companion at the arch is hurt.');
   }
-  if (st.landed === 0 && S.pre && S.pre.order.length) L(S, 'sys', 'No blow landed: an empty round.');
+  if (st.landed === 0 && !S.busy && S.pre && S.pre.order.length) L(S, 'sys', 'No blow landed: an empty round.');
   if (S.picked) { trav.scramble = false; trav.action = 'S'; }
   if (o.pickup && r === 1) { trav.bare = false; trav.scramble = false; trav.action = 'S'; }
   if (!st.result && r >= o.max_rounds) st.result = o.tavern ? 'broken' : 'stalled';
@@ -1079,7 +1137,9 @@ function tendHim(S, label, unasked) {
 function careVisit(S, label) {
   newScene(S);
   S.careLabel = label; S.careText = ''; S.offer = false; S.care = null; S.acc.care_n++;
-  if (careObliged(S)) { S.care = 'obliged'; tendHim(S, label, true); }
+  const t = S.trav;
+  if (t.blood >= t.maxb && t.w[0] + t.w[1] + t.w[2] === 0 && !t.bleed) { S.care = null; S.acc.care_n--; }   // nothing to tend: no offer, nothing logged
+  else if (careObliged(S)) { S.care = 'obliged'; tendHim(S, label, true); }
   else { S.offer = true; S.care = 'offer'; }
 }
 function answerOffer(S, accept) {
@@ -1092,6 +1152,13 @@ function answerOffer(S, accept) {
 // the end-of-fight summary, one plain line for every fight
 function fightSummary(S) {
   const t = S.trav, f = S.fs, acc = S.acc;
+  if (S.o.tavern) {
+    const mz = S.foes[0];
+    const txt = 'This fight: knockdown track, you ' + t.kd + ' of ' + t.kdMax + ' boxes, ' + mz.name + ' ' + mz.kd + ' of ' + mz.kdMax + '.';
+    S.sum = txt;
+    L(S, 'sys', txt);
+    return;
+  }
   const took = f.hp0 - t.blood;
   const gained = [0, 1, 2].map(i => t.w[i] - f.w0[i]);
   const wl = [];
@@ -1209,6 +1276,8 @@ const DIAL_FIELDS = [
   { k: 'gAtk', label: 'Guard attack (notches)', min: 3, max: 24, note: v => '= ' + dn(v) },
   { k: 'gDef', label: 'Guard defense', min: 0, max: 24 },
   { k: 'gHp', label: 'Guard HP', min: 1, max: 24 },
+  { k: 'kdTrav', label: 'Brawl knockdown boxes: you (tavern only)', min: 1, max: 20 },
+  { k: 'kdMaz', label: 'Brawl knockdown boxes: Mazhir (tavern only)', min: 1, max: 20 },
   { k: 'gT3', label: 'Margin for a disabling blow on a guard (one-blow takedown)', min: 6, max: 30 },
   { k: 'hpMod', label: 'HP modifier for every class (attribute and race modifiers, stand-in)', min: -4, max: 12, note: v => 'Warrior ' + Math.max(1, RULES.classes.Warrior.hp + v) + ', Rogue ' + Math.max(1, RULES.classes.Rogue.hp + v) + ', Scout ' + Math.max(1, RULES.classes.Scout.hp + v) + ', Devotee ' + Math.max(1, RULES.classes.Devotee.hp + v) },
   { k: 'breakOff', label: 'Break-off chance p (percent)', min: 0, max: 100 },
@@ -1225,12 +1294,12 @@ let prevFight = -1;
 let hintText = '';
 
 function defaultDials() {
-  return { gAtk: RULES.guard.attack, gDef: RULES.guard.defense, gHp: RULES.guard.hp, gT3: RULES.thrGuard3, breakOff: RULES.breakOff, guardDef: RULES.guardDef,
+  return { gAtk: RULES.guard.attack, gDef: RULES.guard.defense, gHp: RULES.guard.hp, gT3: RULES.thrGuard3, kdTrav: RULES.brawl.travBoxes, kdMaz: RULES.brawl.mazBoxes, breakOff: RULES.breakOff, guardDef: RULES.guardDef,
            opening: RULES.opening, divided: RULES.divided, ward: RULES.ward, mix: RULES.mix, hpMod: RULES.hpMod, bleedOpt: RULES.bleedOpt, travSev: RULES.travSev };
 }
 function rulesFromDials(d) {
   const R = clone(RULES);
-  R.guard.attack = d.gAtk; R.guard.defense = d.gDef; R.guard.hp = d.gHp; R.thrGuard3 = d.gT3; R.hpMod = d.hpMod; R.bleedOpt = !!d.bleedOpt; R.travSev = !!d.travSev;
+  R.guard.attack = d.gAtk; R.guard.defense = d.gDef; R.guard.hp = d.gHp; R.thrGuard3 = d.gT3; R.brawl.travBoxes = d.kdTrav; R.brawl.mazBoxes = d.kdMaz; R.hpMod = d.hpMod; R.bleedOpt = !!d.bleedOpt; R.travSev = !!d.travSev;
   R.breakOff = d.breakOff; R.guardDef = d.guardDef; R.opening = d.opening; R.divided = d.divided; R.ward = !!d.ward; R.mix = d.mix;
   return R;
 }
@@ -1289,10 +1358,12 @@ const PLACE_SHAPE = {
 };
 const DROP_PATH = 'M0 -5 C3 -1.5 4.5 1 4.5 2.5 A4.5 4.5 0 0 1 -4.5 2.5 C-4.5 1 -3 -1.5 0 -5Z';
 function placeText(f, p) {
-  const parts = [['unhurt', 'light wound', 'heavy wound', 'severe trauma'][f.wd[p]]];
-  if (f.bl[p]) parts.push(BLEED_NAME[f.bl[p]] + ' bleeding');
-  else if (f.bnd[p]) parts.push('bleeding bound');
-  return PLACE_LABEL[p] + ': ' + parts.join(', ');
+  const wound = ['unhurt', 'light wound', 'heavy wound', 'severe trauma'][f.wd[p]];
+  let t = PLACE_LABEL[p] + ': ' + wound + '.';
+  const cost = (p === 'neck' ? 1 + RULES.neckExtra : 1);
+  if (f.bl[p]) t += ' Bleeding (' + BLEED_NAME[f.bl[p]] + '): it costs ' + (f.bl[p] + (p === 'neck' ? RULES.neckExtra : 0)) + ' HP a round until bound.';
+  else if (f.bnd[p]) t += ' Bleeding stopped (bound): it was costing ' + cost + ' HP a round. Binding stops bleeding; it does not heal the wound.';
+  return t;
 }
 function bodyFigure(S, f, px, who) {
   const w = Math.round(px / 2);
@@ -1338,6 +1409,17 @@ function facingId(S) {
   return d ? d.id : null;
 }
 
+function boxTrack(f, label) {
+  const wrap = h('div', 'kdwrap');
+  const row = h('div', 'kd');
+  row.setAttribute('role', 'img');
+  row.setAttribute('aria-label', label + ': ' + f.kd + ' of ' + f.kdMax + ' knockdown boxes filled');
+  for (let i = 0; i < f.kdMax; i++) row.appendChild(h('span', 'kdb' + (i < f.kd ? ' on' : '')));
+  wrap.appendChild(row);
+  wrap.appendChild(h('div', 'hp-num', 'Knockdown: ' + f.kd + ' of ' + f.kdMax + ' boxes'));
+  return wrap;
+}
+
 function travCard(S) {
   const t = S.trav, o = S.o || {};
   const card = h('div', 'card trav');
@@ -1353,27 +1435,38 @@ function travCard(S) {
   card.appendChild(top);
   const vit = h('div', 'vitals');
   const vcol = h('div', 'vcol');
-  vcol.appendChild(hpBar(t.blood, t.maxb, 'you', 'Your HP'));
-  vcol.appendChild(h('div', 'rescue', 'Rescue fires below ' + Math.ceil(t.maxb / 2) + ' HP'));
-  vcol.appendChild(h('div', 'rescue', 'Figure: weapon arm on the left, shield arm on the right.'));
-  vit.appendChild(vcol);
-  vit.appendChild(bodyFigure(S, t, 120, 'Your body'));
+  if (o.tavern) {
+    vcol.appendChild(boxTrack(t, 'You'));
+    vcol.appendChild(h('div', 'rescue', 'A full track is a knockdown: the brawl ends.'));
+    vit.appendChild(vcol);
+  } else {
+    vcol.appendChild(hpBar(t.blood, t.maxb, 'you', 'Your HP'));
+    if (o.rescue) vcol.appendChild(h('div', 'rescue', 'Rescue fires below ' + Math.ceil(t.maxb / 2) + ' HP'));
+    vcol.appendChild(h('div', 'rescue', 'Figure: weapon arm on the left, shield arm on the right. Hover a place for its state.'));
+    vit.appendChild(vcol);
+    vit.appendChild(bodyFigure(S, t, 170, 'Your body'));
+  }
   card.appendChild(vit);
   const chips = h('div', 'chips');
   if (t.shock) chips.appendChild(chip('Shock, -' + t.shock + ' next attack', 'bad'));
-  if (t.heavy) chips.appendChild(chip('Wound -' + t.heavy + 'D', 'bad'));
-  woundChips(S, t, chips, 'bad');
+  if (t.heavy && !o.tavern) chips.appendChild(chip(S.R.heavyFlat ? 'Heavy wound: -' + 2 * t.heavy + ' to your attacks' : 'Wound -' + t.heavy + 'D', 'bad'));
+  if (!o.tavern) woundChips(S, t, chips, 'bad');
   if (t.opening) chips.appendChild(chip('Opening +' + S.R.opening, 'gold'));
   if (t.slip_bonus) chips.appendChild(chip('Slip: next strike +' + S.R.slipHit, 'gold'));
   if (t.prone) chips.appendChild(chip('Prone: defense -2, next action getting up', 'bad'));
   if (t.swordDown) chips.appendChild(chip('Sword on the floor: next action picks it up', 'bad'));
   if (t.scramble) chips.appendChild(chip('Scrambling for the sword (counts as Guarding)', 'good'));
   else if (S.phase === 'choose' && t.action === 'G' && t.guarded !== null && foeById(S, t.guarded)) chips.appendChild(chip('Guarding ' + foeById(S, t.guarded).name, 'good'));
-  else if (S.phase === 'choose' && t.action === 'P') chips.appendChild(chip('Pressing: defense ' + sgn(S.R.pressDef), 'bad'));
+  else if (S.phase === 'choose' && t.action === 'P') {
+    const pw = t.pressWary || [];
+    chips.appendChild(chip(pw.length ? 'Pressing: no penalty against ' + pw.join(' and ') + ' (read Wary); ' + sgn(S.R.pressDef) + ' against others' : 'Pressing: defense ' + sgn(S.R.pressDef), 'bad'));
+  }
   if (t.def_extra) chips.appendChild(chip('Steadied Guard +' + t.def_extra, 'good'));
   if (t.steady_guard) chips.appendChild(chip('Next Guard +' + S.R.steadyGuard, 'good'));
   if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
+  if (S.cls === 'Warrior') chips.appendChild(chip('Bind: automatic after a Guard against All in', 'good'));
+  if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
   if (S.cls === 'Devotee') {
     chips.appendChild(chip(t.steady_used ? 'Steadying spent' : 'Steadying ready', t.steady_used ? '' : 'good'));
@@ -1389,7 +1482,7 @@ function foeCard(S, f, facing) {
   card.setAttribute('role', 'button');
   card.tabIndex = 0;
   card.setAttribute('aria-pressed', facing === f.id ? 'true' : 'false');
-  card.setAttribute('aria-label', f.name + ', HP ' + f.blood + ' of ' + f.maxb + (facing === f.id ? ', you are facing him' : ', click to face him'));
+  card.setAttribute('aria-label', f.name + (o.tavern ? ', knockdown ' + f.kd + ' of ' + f.kdMax : ', HP ' + f.blood + ' of ' + f.maxb) + (facing === f.id ? ', you are facing him' : ', click to face him'));
   if (f.out) card.classList.add('out');
   if (facing === f.id && !f.out) card.classList.add('facing');
   const top = h('div', 'cardtop');
@@ -1404,9 +1497,10 @@ function foeCard(S, f, facing) {
   card.appendChild(top);
   const fvit = h('div', 'vitals');
   const fcol = h('div', 'vcol');
-  fcol.appendChild(hpBar(f.blood, f.maxb, 'foe', f.name + ' HP'));
+  if (o.tavern) fcol.appendChild(boxTrack(f, f.name));
+  else fcol.appendChild(hpBar(f.blood, f.maxb, 'foe', f.name + ' HP'));
   fvit.appendChild(fcol);
-  fvit.appendChild(bodyFigure(S, f, 64, f.name + "'s body"));
+  if (!o.tavern) fvit.appendChild(bodyFigure(S, f, 80, f.name + "'s body"));
   card.appendChild(fvit);
   const chips = h('div', 'chips');
   if (f.fled) chips.appendChild(chip('Got away', 'bad'));
@@ -1420,12 +1514,12 @@ function foeCard(S, f, facing) {
     if (f.bound_round >= S.r) chips.appendChild(chip('Bound ' + sgn(S.R.bindAtk), 'gold'));
     if (f.slip_pen) chips.appendChild(chip('Slipped: next attack ' + sgn(S.R.slipFoeAtk), 'gold'));
     if (f.shock) chips.appendChild(chip('Shock -' + f.shock, 'good'));
-    if (f.heavy) chips.appendChild(chip('Wound -' + f.heavy + 'D', 'good'));
-    woundChips(S, f, chips, 'good');
+    if (f.heavy && !o.tavern) chips.appendChild(chip(S.R.heavyFlat ? 'Heavy wound: -' + 2 * f.heavy + ' to his attacks' : 'Wound -' + f.heavy + 'D', 'good'));
+    if (!o.tavern) woundChips(S, f, chips, 'good');
     if (f.leaving) chips.appendChild(chip('Leaving next round', 'bad'));
     if (S.phase === 'choose' && pre) {
       const rd = pre.read.find(x => x.id === f.id);
-      if (rd) chips.appendChild(chip('Read: ' + INTENT_NAME[rd.intent], rd.intent === 'B' ? 'bad' : ''));
+      if (rd) chips.appendChild(chip((f.id === (targetDefault(S) || {}).id ? 'Read: ' : 'Warning: ') + INTENT_NAME[rd.intent], rd.intent === 'B' ? 'bad' : ''));
       if (pre.tell && pre.tell.includes(f.id)) chips.appendChild(chip('Looking your way', 'bad'));
     }
   }
@@ -1467,7 +1561,7 @@ function bannerFill(S, b) {
     b.appendChild(h('div', 'readline good', rl));
     if (S.sum) b.appendChild(h('div', 'readsub', S.sum));
     if (S.offer) {
-      b.appendChild(h('div', 'readsub', 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP and are not bleeding. If you accept, each wound is lowered a rank' + (t.blood < careFloor(S.R, t) ? ' and you rise to at least ' + careFloor(S.R, t) + ' HP' : '') + '.'));
+      b.appendChild(h('div', 'readsub', (t.maxb - t.blood ? 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP' : 'You are at full HP but wounded') + ' and are not bleeding. If you accept, each wound is lowered a rank' + (t.blood < careFloor(S.R, t) ? ' and you rise to at least ' + careFloor(S.R, t) + ' HP' : '') + '.'));
       const row = h('div', 'rowline');
       const yes = h('button', 'btn primary', 'Accept');
       yes.type = 'button'; yes.id = 'offerYes';
@@ -1495,7 +1589,7 @@ function bannerFill(S, b) {
   b.appendChild(rl);
   pre.read.filter(x => !tgt || x.id !== tgt.id).forEach(x => {
     const g = foeById(S, x.id);
-    b.appendChild(h('div', 'shout', 'A rescuer shouts: "' + g.name + ', ' + INTENT_TEXT[x.intent] + '!"'));
+    b.appendChild(h('div', 'warn', 'Warning from a rescuer about ' + g.name + ': ' + INTENT_TEXT[x.intent] + ' (' + INTENT_NAME[x.intent] + ').'));
   });
   if (pre.tell && pre.tell.length) {
     pre.tell.forEach(id => {
@@ -1527,19 +1621,18 @@ function actionDefs(S) {
   const tg = foeById(S, facingId(S));
   const tn = tg ? tg.name : 'the guard';
   const list = [];
-  list.push({ key: 'S', label: 'Strike', sub: 'a plain attack on ' + tn });
-  list.push({ key: 'P', label: 'Press', sub: '+' + R.pressAtk + ' to hit, defense ' + sgn(R.pressDef) });
+  list.push({ key: 'S', label: 'Strike', sub: 'a plain attack on ' + tn + (o.lobby ? (tg && !S.lb.on.includes(tg.id) ? ' (engaged: flanked, +' + R.flank + ' to hit)' : '') : '') });
+  list.push({ key: 'P', label: 'Press', sub: '+' + R.pressAtk + ' to hit, defense ' + sgn(R.pressDef) + ' (no ' + sgn(R.pressDef) + ' against a guard you read as Wary)' });
   let gname = tn;
   if (o.lobby) {
     const ons = S.lb.on.map(id => foeById(S, id)).filter(f => f && !f.out);
     if (ons.length && !(tg && S.lb.on.includes(tg.id))) gname = highest(ons).name + ' (the guard on you)';
   }
   list.push({ key: 'G', label: 'Guard', sub: '+' + R.guardDef + ' defense against ' + gname + ' only; attack ' + sgn(R.guardAtk) });
-  list.push({ key: 'N', label: 'Bind the wound', sub: 'no attack; stops the worst bleeding place (heavy bleeding needs two Binds)' });
+  if (!o.tavern) list.push({ key: 'N', label: 'Bind the wound', sub: 'no attack; stops the worst bleeding place (heavy bleeding needs two Binds)' });
   if (o.can_break) list.push({ key: 'B', label: 'Block', sub: 'give up your attack to hold a Breaking guard' });
-  list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? 'clear shock and wounds; next Guard +' + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
+  if (S.cls === 'Rogue' || S.cls === 'Devotee') list.push({ key: 'E', label: EDGE_LABEL[S.cls], sub: S.cls === 'Rogue' ? "his next attack " + sgn(R.slipFoeAtk) + ', your next strike +' + R.slipHit : S.cls === 'Devotee' ? 'clear shock and wounds; next Guard +' + R.steadyGuard : S.cls === 'Warrior' ? 'a missed blow on your Guard binds him' : 'you strike first against a Breaking guard' });
   if (o.pickup || t.swordDown || t.prone) list.push({ key: 'W', label: t.prone ? 'Get up' : 'Take the sword', sub: t.prone ? 'no attack; you are prone, defense -2 until you are up' : 'no attack this round; you count as Guarding' });
-  if (o.lobby) list.push({ key: 'Q', label: 'Strike an engaged guard', sub: 'flanked: +' + R.flank + ' to hit' });
   if (S.cls === 'Devotee' && o.draught) list.push({ key: 'D', label: 'Sleeping draught', sub: 'a guard sleeps 1D' + R.draughtDie + ' rounds; instead of attacking' });
   return list;
 }
@@ -1641,7 +1734,7 @@ function renderActions() {
   const live = over ? [] : activeFoes(S);
   if (live.length >= 2) {
     fc.hidden = false;
-    fc.appendChild(h('span', 'cllbl', 'Facing (for Strike, Press, Guard and your edge): '));
+    fc.appendChild(h('span', 'cllbl', 'Facing (or click a guard\'s card), for Strike, Press, Guard and your edge: '));
     const fid = facingId(S);
     live.forEach(f => {
       const b = h('button', 'chipbtn');
@@ -1707,8 +1800,8 @@ function logMarkdown() {
   lines.push('# Prologue combat playtest: ' + SCENES[state.scene] + ', ' + state.cls);
   lines.push('');
   const d = state.used || state.dials;
-  lines.push('Dials: guard attack ' + d.gAtk + ' (' + dn(d.gAtk) + '), guard defense ' + d.gDef + ', guard HP ' + d.gHp + ', disabling margin on guards ' + d.gT3 + ', break-off p ' + d.breakOff + '%, Guard bonus +' + d.guardDef +
-    ', opening +' + d.opening + ', divided-defense +' + d.divided + ', ward ' + (d.ward ? 'on' : 'off') + ', HP modifier ' + sgn(d.hpMod) + ', blade-bleed ' + (d.bleedOpt ? 'on' : 'off') + ', severe trauma for the traveler ' + (d.travSev ? 'on' : 'off') + ', intent mix ' + MIX_LABELS[d.mix] + '. All numbers are test stand-ins from simulation v14.');
+  lines.push('Dials: guard attack ' + d.gAtk + ' (' + dn(d.gAtk) + '), guard defense ' + d.gDef + ', guard HP ' + d.gHp + ', disabling margin on guards ' + d.gT3 + ', brawl boxes you ' + d.kdTrav + ' / Mazhir ' + d.kdMaz + ', break-off p ' + d.breakOff + '%, Guard bonus +' + d.guardDef +
+    ', opening +' + d.opening + ', divided-defense +' + d.divided + ', ward ' + (d.ward ? 'on' : 'off') + ', HP modifier ' + sgn(d.hpMod) + ', blade-bleed ' + (d.bleedOpt ? 'on' : 'off') + ', severe trauma for the traveler ' + (d.travSev ? 'on' : 'off') + ', intent mix ' + MIX_LABELS[d.mix] + '. All numbers are test stand-ins from simulation v16.');
   lines.push('');
   S.log.forEach(e => {
     if (e.k === 'hid' && !state.showDice) return;
@@ -1720,7 +1813,7 @@ function logMarkdown() {
     }
   });
   lines.push('');
-  lines.push('Result: ' + (S.phase === 'over' ? S.outcome : 'in progress') + '. Your HP ' + S.trav.blood + ' of ' + S.trav.maxb + '.');
+  lines.push('Result: ' + (S.phase === 'over' ? S.outcome : 'in progress') + '. ' + (S.o && S.o.tavern ? 'Your knockdown track ' + S.trav.kd + ' of ' + S.trav.kdMax + '.' : 'Your HP ' + S.trav.blood + ' of ' + S.trav.maxb + '.'));
   return lines.join('\n');
 }
 
@@ -1749,7 +1842,8 @@ function renderStatus() {
   add('Scene', SCENES[state.scene]);
   if (state.scene === 'S6') add('Now in', stepLabel(S) + (S.stage === 'S4' ? ', guard ' + (S.sub + 1) + ' of 3' : ''));
   add('Round', S.phase === 'over' ? S.acc.rounds + ' played in all' : String(S.r));
-  add('Your HP', S.trav.blood + ' of ' + S.trav.maxb + ' (HP lost to blows and bleeding: ' + S.acc.dmg_taken + ')');
+  if (S.o && S.o.tavern) add('Knockdown', 'you ' + S.trav.kd + ' of ' + S.trav.kdMax + ' boxes; Mazhir ' + S.foes[0].kd + ' of ' + S.foes[0].kdMax);
+  else add('Your HP', S.trav.blood + ' of ' + S.trav.maxb + ' (HP lost to blows and bleeding: ' + S.acc.dmg_taken + ')');
   add('Blows landed', 'by you ' + S.acc.tland + ' of ' + S.acc.tatk + '; on you ' + S.acc.gland + ' of ' + S.acc.gatk + (S.acc.ward ? ' (the ward turned one aside)' : ''));
   if (S.o && S.o.lobby || S.acc.reinf || S.acc.hurt) {
     add('Clock, round ' + S.R.hurtRound, S.acc.hurt ? 'a companion is hurt' : (S.stage === 'S5' && S.r > S.R.hurtRound ? 'not triggered' : 'not yet'));
