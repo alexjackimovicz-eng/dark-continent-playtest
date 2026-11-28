@@ -289,7 +289,9 @@ const RULES = {
   shout: 3,                         // d6 <= 3: a rescuer's shout gives the second guard's intent (50 percent of rounds)
   // the lobby, second wave (S5), D-162
   breakOff: 10,                     // p, percent per round from round 4 for each other engaged guard
-  breakFrom: 4, turnRound: 3,       // round 3: if no guard is on him, the guard with the LEAST HP turns
+  breakFrom: 4, turnRound: 3, breakRound: 5,   // scripted (D-183): at round 5 one guard still on a companion breaks off and joins the attack on you
+  esheva: { level: 5, base: 4, perLevel: 2, regen: 1, spell: 1, prayer: 2 },   // D-183 stand-ins: spirit 4 + 2 a level; +1 in each lull; healing spell 1, the revive's stronger prayer 2
+        // round 3: if no guard is on him, the guard with the LEAST HP turns
   // clocks
   hurtRound: 4, reinforceRound: 7,  // S5: companion hurt at the end of round 4 if the fight goes on; reinforcement guard joins at round 7
   rescuers: ['Dhaurek', 'Nurai', 'Tovi', 'Esheva'],   // names for the guard each rescuer is holding (S5)
@@ -740,11 +742,12 @@ function beginRound(S) {
         L(S, 'bad', pick.name + ' turns on you, leaving ' + rescuerOf(S, pick) + ' (one at a time).');
       }
     }
-    if (r >= R.breakFrom && lb.on.length) {
-      awk.forEach(f => { if (!lb.on.includes(f.id) && d100(S) <= R.breakOff) lb.join.push(f.id); });
+    // the companions' fights are scripted (R112, D-183): one break-off, at a set round, the first guard still on a companion
+    if (R.breakOff > 0 && r === R.breakRound && lb.on.length && !lb.broke) {
+      const c = awk.filter(f => !lb.on.includes(f.id)).sort((a, b) => a.id - b.id)[0];
+      if (c) { lb.join.push(c.id); lb.broke = true; }
     }
-    lb.heard = false;
-    if (lb.join.length) lb.heard = d6(S) <= R.shout;
+    lb.heard = lb.join.length > 0;   // the companion he leaves always shouts a warning
   }
   if (!active.length) { st.result = 'win'; S.pre = { r: r, order: [], init: [], read: [], hidden: [], tell: [], scoutFirst: false }; endRound(S, 0); return; }
   const raw = [];
@@ -1096,7 +1099,7 @@ function endRound(S, n_on) {
   acc.rounds++;
   if (o.clock && o.scene === 'S5' && r === R.hurtRound && !st.result) {
     acc.hurt = 1;
-    S.hurtName = ['Dhaurek', 'Nurai', 'Tovi'][Math.abs(S.seed0 || 0) % 3];
+    S.hurtName = 'Nurai';   // scripted (D-183): Nurai holds the arch
     L(S, 'bad', 'The clock: the fight is still going at the end of round ' + R.hurtRound + ', and ' + S.hurtName + ', holding the arch, is cut and falls back.');
   }
   if (trav.opening && trav.opening_r !== undefined && r >= trav.opening_r + 1) { trav.opening = false; if (!st.result) L(S, 'sys', 'The opening closes: it lasts only to the end of the round after it was earned (D-175).'); }
@@ -1123,38 +1126,54 @@ function careObliged(S) {
   return (t.maxb - t.blood) * R.careLossDen >= t.maxb * R.careLossNum || t.bleed > 0 || t.w[1] + t.w[2] > 0;
 }
 // she tends him: bleeding stops, each wound drops a rank (a light wound clears), HP to at least 90 percent
+function eshevaSpend(S, n) { if (!S.esheva || S.esheva.spirit < n) return false; S.esheva.spirit -= n; S.acc.spirit = (S.acc.spirit || 0) + n; return true; }
 function tendHim(S, label, unasked, full) {
-  const R = S.R, t = S.trav, floor = full ? t.maxb : careFloor(R, t), before = t.blood, wasBleeding = t.bleed > 0;
+  const R = S.R, t = S.trav, before = t.blood, wasBleeding = t.bleed > 0;
   const hadWounds = t.w[0] + t.w[1] + t.w[2] > 0;
-  t.blood = Math.max(t.blood, floor);
-  R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; t.wd[p] = Math.max(0, t.wd[p] - 1); });
+  if (!eshevaSpend(S, R.esheva.spell)) {
+    S.careText = 'Esheva has no spirit left to heal you; she binds what she can.';
+    R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; }); t.bound = false; syncF(t);
+    L(S, 'sys', S.careText + ' (' + label + ')'); return;
+  }
+  const hp = d6(S) + d6(S), ranks = 1 + Math.floor(rnd(S) * 3);
+  t.blood = Math.min(t.maxb, t.blood + hp);
+  R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; });
+  for (let k = 0; k < ranks; k++) {   // worst wound first
+    let worst = null; R.places.forEach(p => { if (t.wd[p] > 0 && (worst === null || t.wd[p] > t.wd[worst])) worst = p; });
+    if (worst === null) break; t.wd[worst]--;
+  }
   t.bound = false;
   t.heavy = 0;
   syncF(t);
   S.acc.care_heal++;
   const parts = [];
   if (wasBleeding) parts.push('the bleeding is stopped');
-  if (hadWounds) parts.push('each wound is lowered a rank');
-  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + (full ? '' : ' (at least ' + floor + ')'));
-  S.careText = 'Esheva tends you' + (unasked ? ' unasked' : '') + ': ' + parts.join('; ') + '.';
-  L(S, 'sys', 'Esheva tends you' + (unasked ? ' unasked' : '') + ' (' + label + '): ' + parts.join('; ') + '.');
+  if (hadWounds) parts.push(ranks + ' wound rank' + (ranks > 1 ? 's' : '') + ' healed, worst first');
+  parts.push('HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ' (2D: ' + hp + ')');
+  const pool = ' Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.';
+  S.careText = 'Esheva casts a healing' + (unasked ? ', unasked' : '') + ': ' + parts.join('; ') + '.' + pool;
+  L(S, 'sys', 'Esheva casts a healing' + (unasked ? ', unasked' : '') + ' (' + label + ', 1 spirit): ' + parts.join('; ') + '.' + pool);
 }
 // D-152: going down never ends the run. He comes to as the fight is finished by his companions,
 // revived to at least half HP, light wounds healed, bleeding bound, before the next sequence.
 function reviveHim(S, label) {
   newScene(S);
+  if (S.esheva) S.esheva.spirit = Math.min(S.esheva.max, S.esheva.spirit + S.R.esheva.regen);
   const R = S.R, t = S.trav, before = t.blood;
-  t.blood = Math.max(t.blood, Math.ceil(t.maxb / 2));
-  R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; if (t.wd[p] === 1) t.wd[p] = 0; });
+  const prayer = eshevaSpend(S, R.esheva.prayer);
+  if (prayer) { t.blood = t.maxb; R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; t.wd[p] = 0; }); }
+  else { t.blood = Math.max(t.blood, Math.ceil(t.maxb / 2)); R.places.forEach(p => { t.bl[p] = 0; t.bpg[p] = 0; t.bnd[p] = false; if (t.wd[p] === 1) t.wd[p] = 0; }); }
   t.bound = false; t.out = false; t.prone = false;
   syncF(t);
   S.acc.revived = (S.acc.revived || 0) + 1;
   S.care = 'revived'; S.offer = false;
-  S.careText = 'You come to as your companions finish the fight. Esheva has bound you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.';
+  S.careText = 'You come to as your companions finish the fight. ' + (prayer ? 'Esheva prays over you (2 spirit): HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', every wound healed. Her spirit: ' + S.esheva.spirit + ' of ' + S.esheva.max + '.'
+                 : 'Esheva has no spirit for the prayer; she binds you: HP ' + before + ' to ' + t.blood + ' of ' + t.maxb + ', light wounds healed, the bleeding stopped.');
   L(S, 'sys', S.careText + ' (' + label + ')');
 }
 function careVisit(S, label) {
   newScene(S);
+  if (S.esheva) S.esheva.spirit = Math.min(S.esheva.max, S.esheva.spirit + S.R.esheva.regen);
   S.careLabel = label; S.careText = ''; S.offer = false; S.care = null; S.acc.care_n++;
   const t = S.trav;
   if (t.blood >= t.maxb && t.w[0] + t.w[1] + t.w[2] === 0 && !t.bleed) { S.care = null; S.acc.care_n--; }   // unhurt: she says nothing (D-165)
@@ -1277,6 +1296,7 @@ function newGame(R, scene, cls, seed, nolog) {
   const S = { R: clone(R), scene: scene, cls: cls, rng: seed | 0, seed0: seed | 0, log: [], acc: newAcc(), plan: PLANS[scene], pi: 0, sub: 0, stage: null,
               phase: 'choose', outcome: null, nolog: !!nolog, acts: {}, choiceTarget: null, readIds: [], pre: null, f0: 0,
               offer: false, care: null, careText: '', careLabel: '', sum: null, sumCarry: null, fs: null };
+  { const E = S.R.esheva; S.esheva = { max: E.base + E.perLevel * E.level }; S.esheva.spirit = S.esheva.max; }
   S.trav = makeTrav(S.R, cls, scene === 'S1a' || S.plan[0] === 'S2b');
   startStage(S);
   return S;
@@ -1312,7 +1332,7 @@ const DIAL_FIELDS = [
   { k: 'kdMaz', label: 'Brawl knockdown boxes: Mazhir (tavern only)', min: 1, max: 20 },
   { k: 'gT3', label: 'Margin for a disabling blow on a guard (one-blow takedown)', min: 6, max: 30 },
   { k: 'hpMod', label: 'HP modifier for every class (attribute and race modifiers, stand-in)', min: -4, max: 12, note: v => 'Warrior ' + Math.max(1, RULES.classes.Warrior.hp + v) + ', Rogue ' + Math.max(1, RULES.classes.Rogue.hp + v) + ', Scout ' + Math.max(1, RULES.classes.Scout.hp + v) + ', Devotee ' + Math.max(1, RULES.classes.Devotee.hp + v) },
-  { k: 'breakOff', label: 'Break-off chance p (percent)', min: 0, max: 100 },
+  { k: 'breakOff', label: 'Scripted break-off at round 5 (0 = off)', min: 0, max: 100 },
   { k: 'guardDef', label: 'Guard bonus (defense)', min: 0, max: 8 },
   { k: 'opening', label: 'Opening bonus', min: 0, max: 8 },
   { k: 'divided', label: 'Divided-defense bonus', min: 0, max: 8 }
@@ -1495,6 +1515,7 @@ function travCard(S) {
   if (o.ward) chips.appendChild(chip(t.ward_used ? 'Ward spent' : 'Ward ready', t.ward_used ? '' : 'good'));
   if (o.rescuer) chips.appendChild(chip(t.callout_used ? 'Callout spent' : 'Callout ready', t.callout_used ? '' : 'good'));
   if (S.acc && S.acc.hurt) chips.appendChild(chip((S.hurtName || 'A companion') + ' is hurt at the arch', 'bad'));
+  if (S.esheva && S.plan.length > 1) chips.appendChild(chip('Esheva: spirit ' + S.esheva.spirit + ' of ' + S.esheva.max, ''));
   if (S.cls === 'Warrior') chips.appendChild(chip('Bind: automatic after a Guard against All in', 'good'));
   if (S.cls === 'Scout') chips.appendChild(chip('Step: you act first against a Breaking guard', 'good'));
   if (S.cls === 'Rogue') chips.appendChild(chip(t.slip_used ? 'Slip spent' : 'Slip ready', t.slip_used ? '' : 'good'));
@@ -1592,7 +1613,7 @@ function bannerFill(S, b) {
     b.appendChild(h('div', 'readline ' + (S.care === 'revived' ? 'bad' : 'good'), rl));
     if (S.sum) b.appendChild(h('div', 'readsub', S.sum));
     if (S.offer) {
-      b.appendChild(h('div', 'readsub', (t.maxb - t.blood ? 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP' : 'You are at full HP but wounded') + ' and are not bleeding. If you accept, she heals these small hurts fully: light wounds close and you return to ' + t.maxb + ' HP.'));
+      b.appendChild(h('div', 'readsub', (t.maxb - t.blood ? 'You have lost ' + (t.maxb - t.blood) + ' of ' + t.maxb + ' HP' : 'You are at full HP but wounded') + ' and are not bleeding. If you accept, she casts a healing (1 spirit; she has ' + S.esheva.spirit + ' of ' + S.esheva.max + '): 2D HP and 1D3 wound ranks.'));
       const row = h('div', 'rowline');
       const yes = h('button', 'btn primary', 'Accept');
       yes.type = 'button'; yes.id = 'offerYes';
